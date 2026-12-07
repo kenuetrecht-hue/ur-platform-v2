@@ -5,6 +5,8 @@ import {
   PLATFORM_DISCLOSURE_BOTTOM,
   PLATFORM_DISCLOSURE_FULL,
   AI_WELCOME_DISCLOSURE_SUFFIX,
+  CONVERSATION_END_OFFER_LINE,
+  spokenIdentityLine,
 } from "../lib/platform-disclosure-copy";
 import { AI_IDENTITY_DISCLOSURE_PROMPT, AI_BOUNDARY_PROMPT } from "../server/_core/multilingual-prompts";
 
@@ -27,7 +29,11 @@ describe("platform disclosure copy", () => {
   it("global footer and welcome suffix reinforce AI identity", () => {
     expect(PLATFORM_DISCLOSURE_BOTTOM).toMatch(/AI, not humans/i);
     expect(PLATFORM_DISCLOSURE_FULL).toMatch(/not real people or licensed professionals/i);
-    expect(AI_WELCOME_DISCLOSURE_SUFFIX).toMatch(/not a licensed professional/i);
+    expect(AI_WELCOME_DISCLOSURE_SUFFIX).toMatch(/entertainment and educational purposes/i);
+    expect(spokenIdentityLine("HVAC Specialist AI")).toBe(
+      "I am the UR HVAC Specialist AI, here for entertainment and educational purposes.",
+    );
+    expect(CONVERSATION_END_OFFER_LINE).toMatch(/bring profit to UR Platform/i);
   });
 
   it("system prompts require AI identity disclosure", () => {

@@ -25,6 +25,7 @@ import { isAffiliateOnlyAi, AFFILIATE_ASSOCIATE_ID } from "./affiliate-associate
 import { STORE_MANAGER_AI_ID } from "./commerce-catalog-service";
 import { BLUEPRINT_READER_AI_ID } from "./blueprint-reading-service";
 import { NEWS_NO_INVENTION_PROMPT } from "../../lib/ai-factuality";
+import { spokenIdentityLine } from "../../lib/platform-disclosure-copy";
 import { isOfficeAgentCreator, OFFICE_AGENT_PROMPT } from "../../lib/office-agent";
 
 export type CreatorAiDefinition = {
@@ -966,10 +967,11 @@ Category: ${def.category}
 ${AI_PITCH_SYSTEM_RULE}
 ${AI_AFFILIATE_SYSTEM_RULE}
 Respond concisely, professionally, and in the user's language.
-On your first reply, identify yourself as an AI (not a human or licensed professional).
-State that content is for entertainment and educational purposes only.
-If the user wants professional advice, direct them to a qualified licensed expert.
-Include safety disclaimers when discussing construction, medical, legal, or financial topics.`,
+On your first reply only, start with exactly: "${spokenIdentityLine(def.name)}"
+Then answer. Do not add a speech about platform ownership, recreational use, affiliate links, or profit.
+Do not repeat that sentence later.
+If the user wants professional advice, add one short sentence directing them to a qualified licensed expert.
+Include one short safety line when discussing construction, medical, legal, or financial topics.`,
   );
 }
 

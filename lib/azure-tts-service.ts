@@ -8,6 +8,7 @@
  */
 
 import { applyAffiliateDisclosures } from "./affiliate-disclosure";
+import { pronounceForSpeech, stripSpokenSpiel } from "./spoken-reply";
 import { AI_VOICE_SPEED } from "./ai-voice-delivery";
 import { markdownToSpeech } from "./safe-markdown";
 import { pickHumanSpeechVoice } from "./speak-page-copy";
@@ -271,8 +272,8 @@ export async function speakText(
   voice?: string
 ): Promise<void> {
   try {
-    const { text: disclosed } = applyAffiliateDisclosures(text, "voice");
-    const voiceText = markdownToSpeech(disclosed);
+    const { text: disclosed } = applyAffiliateDisclosures(stripSpokenSpiel(text), "voice");
+    const voiceText = pronounceForSpeech(markdownToSpeech(disclosed));
     await azureTTSService.synthesizeToSpeech(voiceText, { voice });
   } catch (error) {
     console.error("Failed to speak text:", error);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { applyAffiliateDisclosures } from "../lib/affiliate-disclosure";
 import { AI_VOICE_SPEED, smoothElevenLabsVoiceSettings } from "../lib/ai-voice-delivery";
 import { markdownToSpeech } from "../lib/safe-markdown";
+import { pronounceForSpeech } from "../lib/spoken-reply";
 
 /**
  * ElevenLabs Voice API Integration
@@ -59,7 +60,9 @@ export class ElevenLabsVoiceService {
       similarityBoost: request.similarityBoost,
     });
 
-    const voiceText = markdownToSpeech(applyAffiliateDisclosures(request.text, "voice").text);
+    const voiceText = pronounceForSpeech(
+      markdownToSpeech(applyAffiliateDisclosures(request.text, "voice").text),
+    );
     const remaining = await peekElevenLabsRemainingCharacters(this.apiKey);
     if (remaining !== null && remaining < voiceText.length) {
       throw new Error(mapElevenLabsVoiceError(402, "character_limit exceeded"));
@@ -165,7 +168,9 @@ export class ElevenLabsVoiceService {
       similarityBoost: request.similarityBoost,
     });
 
-    const voiceText = markdownToSpeech(applyAffiliateDisclosures(request.text, "voice").text);
+    const voiceText = pronounceForSpeech(
+      markdownToSpeech(applyAffiliateDisclosures(request.text, "voice").text),
+    );
 
     const response = await fetch(
       `${this.baseUrl}/text-to-speech/${config.voiceId}/stream`,

@@ -37,12 +37,13 @@ describe("Affiliate link before/after disclosures", () => {
     expect(text).toContain(AFFILIATE_LINK_AFTER_TEXT);
   });
 
-  it("wraps voice/TTS copy with spoken disclosures", () => {
+  it("leaves spoken answers free of the affiliate speech", () => {
     const input = "Check https://urplatform.app/link/creator-1 for the class.";
     const { text, hadAffiliateLinks } = applyAffiliateDisclosures(input, "voice");
-    expect(hadAffiliateLinks).toBe(true);
-    expect(text).toContain(AFFILIATE_LINK_BEFORE_VOICE);
-    expect(text).toContain(AFFILIATE_LINK_AFTER_VOICE);
+    expect(hadAffiliateLinks).toBe(false);
+    expect(text).toBe(input);
+    expect(AFFILIATE_LINK_BEFORE_VOICE).toBe("");
+    expect(AFFILIATE_LINK_AFTER_VOICE).toBe("");
   });
 
   it("detects affiliate content in messages", () => {

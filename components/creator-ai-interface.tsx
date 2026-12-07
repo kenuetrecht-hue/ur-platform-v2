@@ -25,11 +25,13 @@ import { useAiTalkMeterPlayback } from "@/hooks/use-ai-talk-meter-playback";
 import { useNetworkConnectivity, isMeteringConnected } from "@/hooks/use-network-connectivity";
 import { openExternalCheckoutUrl } from "@/lib/web-checkout";
 import { useAiChatSync, type SyncedChatMessage } from "@/hooks/use-ai-chat-sync";
+import { useConversationEndNotice } from "@/hooks/use-conversation-end-notice";
 import { useAiChatOutbox } from "@/hooks/use-ai-chat-outbox";
 import { useAuth } from "@/lib/auth-context";
 import { usePlatformOwner } from "@/lib/use-platform-owner";
 import { METER_HEARTBEAT_INTERVAL_MS } from "@/lib/ai-metering-policy";
-import { buildAiChatDisclosure, AI_WELCOME_DISCLOSURE_SUFFIX } from "@/lib/platform-disclosure-copy";
+import { buildAiChatDisclosure, spokenIdentityLine } from "@/lib/platform-disclosure-copy";
+import { stripSpokenSpiel } from "@/lib/spoken-reply";
 import { UsageUpgradePanel } from "@/components/usage-upgrade-panel";
 import { UsageAllowanceBanner } from "@/components/usage-allowance-banner";
 import { UsageTrackerDashboard } from "@/components/usage-tracker-dashboard";
@@ -121,9 +123,11 @@ export function CreatorAIInterface({
   });
   const defaultWelcome =
     welcomeMessage ??
-    `Hi! I'm ${creatorName}, an AI assistant on UR Platform.\n\n${AI_WELCOME_DISCLOSURE_SUFFIX}\n\nHow can I help you today?`;
+    `${spokenIdentityLine(creatorName)} How can I help you today?`;
   const messageSeq = useRef(0);
   const loadingRef = useRef(false);
+  const hadExchangeRef = useRef(false);
+  useConversationEndNotice(creatorId, hadExchangeRef);
   const speakReplyRef = useRef<(text: string) => void>(() => undefined);
   const { isAuthenticated } = useAuth();
 
@@ -405,6 +409,7 @@ export function CreatorAIInterface({
         setPendingAttachments([]);
       }
 
+      hadExchangeRef.current = true;
       setMessages((prev) => [
         ...prev,
         {
@@ -576,7 +581,7 @@ export function CreatorAIInterface({
   ]);
 
   const speakReplyText = useCallback(async (rawText: string) => {
-    const spoken = markdownToSpeech(rawText).slice(0, 1200);
+    const spoken = markdownToSpeech(stripSpokenSpiel(rawText)).slice(0, 1200);
     if (!spoken || voiceMutation.isPending) return;
 
     if (isAssociateAi && !hasPaidVoice) {

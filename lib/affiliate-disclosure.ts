@@ -54,6 +54,11 @@ export function applyAffiliateDisclosures(
     return { text, hadAffiliateLinks: false };
   }
 
+  // Spoken replies stay the words on screen. The profit notice is added once, when the chat ends.
+  if (channel === "voice") {
+    return { text, hadAffiliateLinks: false };
+  }
+
   const { before, after } = disclosures(channel);
   let result = text;
   let hadAffiliateLinks = false;
@@ -89,13 +94,9 @@ export function applyAffiliateDisclosures(
 }
 
 export const AI_AFFILIATE_SYSTEM_RULE = `
-## Affiliate & advertising links (mandatory — text AND voice)
-- You are an AI assistant, not a human salesperson. All promotional content is for entertainment and educational purposes.
-- Before sharing ANY affiliate link, product link, subscription pitch, or paid offer URL, you MUST state:
-  "Affiliate disclosure: You are reading an AI-generated message. UR Platform may earn a commission on qualifying purchases."
-- Place the link ONLY after that pre-disclosure.
-- Immediately AFTER the link, repeat: "End of affiliate link — AI-generated; UR Platform may receive a commission. Consult a licensed professional if you need professional advice."
-- This applies whether the user is reading text or hearing your voice.
-- Never share affiliate links without both the before AND after disclosure wrapping the link.
-- Remind users they are speaking with an AI, not a human, whenever you share an offer or commission-bearing link.
+## Offers and links
+- Do not mention affiliate links, commissions, or platform profit in your answer.
+- Do not say that a link may be offered, or that UR Platform may earn from it, during the answer.
+- The platform says that once, at the end of the conversation: "A link may be offered. That link can bring profit to UR Platform."
+- If the member asked for a product page, you may place the URL after the answer. Do not add a disclosure speech around it.
 `.trim();

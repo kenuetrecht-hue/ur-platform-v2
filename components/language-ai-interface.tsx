@@ -16,6 +16,7 @@ import { AI_CHAT_OWNER_HISTORY_TURNS, AI_CHAT_OWNER_MESSAGE_MAX } from "@/lib/ai
 import { useOverlapInsets } from "@/hooks/use-overlap-insets";
 import { LAYOUT_OVERLAP } from "@/lib/layout-overlap";
 import { useAiChatSync, type SyncedChatMessage } from "@/hooks/use-ai-chat-sync";
+import { useConversationEndNotice } from "@/hooks/use-conversation-end-notice";
 import { useAiChatOutbox } from "@/hooks/use-ai-chat-outbox";
 import { VoicePromptMicButton } from "@/components/voice-prompt-mic-button";
 import { AppPressable } from "@/components/app-pressable";
@@ -106,6 +107,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const loadingRef = useRef(false);
+  const hadExchangeRef = useRef(false);
+  useConversationEndNotice("linguamate", hadExchangeRef);
   const { ref: scrollViewRef, scrollToNewest: scrollToBottom } = useScrollChatToNewest(
     messages.length + (loading ? 1 : 0),
   );
@@ -208,6 +211,7 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
         setPendingAttachments([]);
         setAttachNote(null);
       }
+      hadExchangeRef.current = true;
       setMessages((prev) => [
         ...prev,
         {

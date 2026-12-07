@@ -13,6 +13,8 @@ import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
 import { speakText } from "@/lib/azure-tts-service";
 import { useAiChatSync, type SyncedChatMessage } from "@/hooks/use-ai-chat-sync";
+import { useConversationEndNotice } from "@/hooks/use-conversation-end-notice";
+import { spokenIdentityLine } from "@/lib/platform-disclosure-copy";
 import { useAiChatOutbox } from "@/hooks/use-ai-chat-outbox";
 import { useAuth } from "@/lib/auth-context";
 import { VoicePromptMicButton } from "@/components/voice-prompt-mic-button";
@@ -64,7 +66,7 @@ export function PersonalAIInterface({
   const { isAuthenticated } = useAuth();
   const defaultWelcome =
     welcomeMessage ??
-    "Hi! I'm ContentMate, your personal AI assistant. I understand any language — just write or speak naturally. I'm here to help you create amazing content. What would you like to do today?";
+    `${spokenIdentityLine("ContentMate")} How can I help you today?`;
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "ai",
@@ -77,6 +79,8 @@ export function PersonalAIInterface({
   const [textFocusNonce, setTextFocusNonce] = useState(0);
   const [loading, setLoading] = useState(false);
   const loadingRef = useRef(false);
+  const hadExchangeRef = useRef(false);
+  useConversationEndNotice(creatorId, hadExchangeRef);
   const { ref: scrollViewRef, scrollToNewest: scrollToBottom } = useScrollChatToNewest(
     messages.length + (loading ? 1 : 0),
   );
@@ -174,6 +178,7 @@ export function PersonalAIInterface({
         setPendingAttachments([]);
         setAttachNote(null);
       }
+      hadExchangeRef.current = true;
       setMessages((prev) => [
         ...prev,
         {

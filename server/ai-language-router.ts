@@ -21,6 +21,7 @@ import {
   AI_CHAT_OWNER_MESSAGE_MAX,
 } from "../lib/ai-chat-limits";
 import { LANGUAGE_AI_SYSTEM_PROMPT } from "./_core/multilingual-prompts";
+import { isConversationEnding, shapeSpecialistReply } from "../lib/spoken-reply";
 import {
   appendAiChatTurns,
   loadAiChatHistoryForModel,
@@ -131,12 +132,16 @@ export const aiLanguageRouter = router({
           attachments: attachments.length ? attachments : undefined,
         });
 
-        const reply = enforceAiGuardrails({
+        const guarded = enforceAiGuardrails({
           userMessage: message,
           aiReply: rawReply,
           userId: String(ctx.user.id),
           isOwner: ctx.isPlatformOwner,
           role: "linguamate",
+        });
+        const reply = shapeSpecialistReply(guarded, "LinguaMate", {
+          firstReply: !history.some((turn) => turn.role === "user"),
+          ending: isConversationEnding(message),
         });
 
         let syncMeta: { threadId: string; updatedAt: string } | undefined;

@@ -40,6 +40,7 @@ import {
   type GoogleChatTurn,
 } from "./google-ai";
 import { AI_CHAT_HISTORY_CONTENT_MAX, AI_CHAT_MEMBER_HISTORY_CONTENT_MAX, AI_CHAT_MEMBER_HISTORY_TURNS, AI_CHAT_MEMBER_MESSAGE_MAX, AI_CHAT_OWNER_HISTORY_TURNS, AI_CHAT_OWNER_MESSAGE_MAX } from "../../lib/ai-chat-limits";
+import { isConversationEnding, shapeSpecialistReply } from "../../lib/spoken-reply";
 import { sanitizeChatHistory, sanitizeUserText } from "./input-sanitize";
 import { mapServiceErrorToTrpc } from "./service-errors";
 import { resolveAiReplyOrFallback } from "../../lib/ai-empty-reply";
@@ -789,6 +790,11 @@ export async function handleCreatorAiChat(params: {
     if (meterOwnerChat) {
       recordOwnerChat();
     }
+
+    reply = shapeSpecialistReply(reply, def.name, {
+      firstReply: !history.some((turn) => turn.role === "user"),
+      ending: isConversationEnding(message),
+    });
 
     return {
       reply,

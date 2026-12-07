@@ -51,6 +51,7 @@ import { transcribeVoicePrompt } from "../_core/speech-to-prompt-service";
 import { assertAndConsumeAiUsage } from "../_core/ai-usage-meter";
 import { MIC_TRANSCRIBE_MESSAGE_UNITS } from "../../lib/usage-caps-catalog";
 import { notifyAiChatThreadUpdated } from "../_core/ai-chat-realtime-ws";
+import { appendConversationEndNotice } from "../_core/conversation-end-notice";
 import { assertUserCanUseAi } from "../_core/ai-guardrails";
 import { assertNoAiTakeoverInMessage } from "../_core/ai-control";
 import { assertAndConsumeCredit } from "../_core/usage-credits-service";
@@ -231,6 +232,26 @@ export const aiCreatorChatRouter = router({
           };
         }
         return thread;
+      } catch (error) {
+        throw mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  closeThread: secureProcedure("aiCreators")
+    .input(z.object({ creatorId: creatorIdSchema }))
+    .mutation(async ({ input, ctx }) => {
+      assertCanAccessOwnerOpsClientAi({
+        creatorId: input.creatorId,
+        isPlatformOwner: ctx.isPlatformOwner,
+        userId: ctx.user.id,
+        userEmail: ctx.user.email,
+      });
+      assertUserCanUseAi(String(ctx.user.id), ctx.isPlatformOwner);
+      try {
+        return await appendConversationEndNotice({
+          userId: ctx.user.id,
+          creatorId: input.creatorId,
+        });
       } catch (error) {
         throw mapServiceErrorToTrpc(error);
       }

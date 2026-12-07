@@ -19,6 +19,9 @@ import {
 import type { ChatMessageAttachmentPreview } from "@/lib/chat-attachment-types";
 import { CHAT_PHOTO_LOOK_MESSAGE, plainChatError } from "@/lib/chat-photo-send";
 import { refreshChatAccessToken } from "@/lib/refresh-chat-session";
+import { useAiChatSync } from "@/hooks/use-ai-chat-sync";
+import { useConversationEndNotice } from "@/hooks/use-conversation-end-notice";
+import { mergeUnsavedChatTail } from "@/lib/merge-unsaved-chat-tail";
 
 interface VoiceChatMessage {
   id: string;
@@ -54,6 +57,40 @@ export function VoiceChatInterface({
   const [textFocusNonce, setTextFocusNonce] = useState(0);
   const sendChat = trpc.aiCreators.sendMessage.useMutation();
   const recognitionRef = useRef<any>(null);
+  const hadExchangeRef = useRef(false);
+  useConversationEndNotice(creatorId, hadExchangeRef);
+  useAiChatSync({
+    creatorId,
+    enabled: true,
+    onSync: (synced) => {
+      if (synced.length === 0) return;
+      setMessages((prev) => {
+        const local = prev.map((message) => ({
+          id: message.id,
+          role: message.type,
+          text: message.text,
+        }));
+        const merged = mergeUnsavedChatTail(
+          local,
+          synced.map((message) => ({
+            id: message.id,
+            role: message.role,
+            text: message.text,
+          })),
+        );
+        return merged.map((message) => {
+          const existing = prev.find((item) => item.id === message.id);
+          return {
+            id: message.id,
+            type: message.role,
+            text: message.text,
+            timestamp: existing?.timestamp ?? new Date(),
+            attachments: existing?.attachments,
+          };
+        });
+      });
+    },
+  });
   const handsFreeRef = useRef(true);
   const handleUserMessageRef = useRef<(text: string) => void>(() => undefined);
   const { ref: scrollViewRef } = useScrollChatToNewest(messages.length);
@@ -179,6 +216,7 @@ export function VoiceChatInterface({
       setPendingAttachments([]);
     }
 
+    hadExchangeRef.current = true;
     setMessages((prev) => [...prev, userMessage]);
     setTranscript("");
     setIsProcessing(true);
