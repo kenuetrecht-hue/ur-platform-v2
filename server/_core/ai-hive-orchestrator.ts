@@ -5,6 +5,7 @@
 
 import {
   aiUserMemoryService,
+  isDailyReadingRequest,
   USER_SHARED_NOTEBOOK_CREATOR_ID,
 } from "../../lib/ai-user-memory-service";
 import {
@@ -38,12 +39,18 @@ import {
   shouldRunWebSearch,
   buildWebSearchQuery,
   buildJobsiteFieldPrompt,
+  isResearchRequest,
 } from "./ai-hive-capabilities";
 import {
   generateGoogleChatReply,
   type GoogleChatTurn,
 } from "./google-ai";
 import { withChatVisionInstruction } from "./chat-vision-prompt";
+import {
+  ASTROLOGY_AI_ID,
+  buildDailyStarReadingPrompt,
+  starReadingDay,
+} from "./astrology-teaching-curriculum";
 
 async function formatMemoryContext(userId: string, creatorId: string): Promise<string> {
   await ensureUserMemoryHydrated(userId, creatorId);
@@ -62,11 +69,16 @@ async function formatMemoryContext(userId: string, creatorId: string): Promise<s
     ...aiUserMemoryService.getRememberedProjectFacts(userId, USER_SHARED_NOTEBOOK_CREATOR_ID),
   ]);
   const learnProgress = aiUserMemoryService.getLearningProgressTags(userId, creatorId);
+  const chartFacts =
+    creatorId === ASTROLOGY_AI_ID
+      ? aiUserMemoryService.getRememberedChartFacts(userId, creatorId)
+      : [];
   const hasDurableMemory =
     shopAssets.length > 0 ||
     learnerFacts.length > 0 ||
     learnProgress.length > 0 ||
-    projectFacts.length > 0;
+    projectFacts.length > 0 ||
+    chartFacts.length > 0;
   if (memory.isNewSession && memory.conversationHistory.length === 0 && !hasDurableMemory) {
     return "";
   }
@@ -91,6 +103,7 @@ ${projectFacts.length ? `- This person's projects / standing notes: ${projectFac
 ${shopAssets.length ? `- Remembered shop / jobsite / kitchen equipment: ${shopAssets.join("; ")}` : ""}
 ${learnerFacts.length ? `- Remembered learner facts (allergies, diet, skill): ${learnerFacts.join("; ")}` : ""}
 ${learnProgress.length ? `- Learn progress (continue here — do not restart from module 1): ${learnProgress.join("; ")}` : ""}
+${chartFacts.length ? `- This member's private chart (do not use for anyone else): ${chartFacts.join("; ")}` : ""}
 ${historyLines ? `- Recent exchanges with you:\n${historyLines}` : ""}
 
 Grounding: Only treat the lines above plus the current message as facts about this person. If a project, measurement, brand, or prior decision is not listed, say you do not have it — do not invent one.
@@ -117,30 +130,49 @@ async function formatWebSearchContext(
   assertAndConsumeWebSearch({ userId, creatorId, isPlatformOwner });
   assertAndConsumeStewardAdBudget({ creatorId, actions: ["search"] });
 
-  const search = await webSearchSecurityEngine.performSearch(
-    buildWebSearchQuery(message, creatorId),
-    creatorId,
-    userId,
-    "general",
-  );
+  const research = isResearchRequest(message);
+  const queries = research
+    ? [
+        buildWebSearchQuery(message, creatorId),
+        `${message.slice(0, 120)} official documentation`,
+        `${message.slice(0, 120)} recent update`,
+      ]
+    : [buildWebSearchQuery(message, creatorId)];
 
-  if (!search.success || search.results.length === 0) {
+  const merged: SearchResult[] = [];
+  const seen = new Set<string>();
+  for (const query of queries) {
+    const search = await webSearchSecurityEngine.performSearch(query, creatorId, userId, "general");
+    if (!search.success) continue;
+    for (const row of search.results) {
+      if (!row.url || seen.has(row.url)) continue;
+      seen.add(row.url);
+      merged.push(row);
+      if (merged.length >= (research ? 8 : 5)) break;
+    }
+    if (merged.length >= (research ? 8 : 5)) break;
+  }
+
+  if (merged.length === 0) {
     return { context: "", results: [] };
   }
 
-  const top = search.results.slice(0, 5);
-  const snippets = top
+  const snippets = merged
     .map(
       (r, i) =>
         `${i + 1}. **${r.title}** (${r.source})\n   ${r.description}\n   ${r.url}`,
     )
     .join("\n");
 
+  const researchRule = research
+    ? "\nWrite one answer. Number the claims that come from these sources. End with a Sources list using only the urls above. Do not invent a url."
+    : "";
+
   return {
-    results: top,
+    results: merged,
     context: `
 ## Web search results (use to supplement your knowledge — verify critical facts)
-${snippets}
+${snippets}${researchRule}
 `.trim(),
   };
 }
@@ -212,6 +244,11 @@ export async function buildHiveEnhancedSystemPrompt(params: {
     if (mem) blocks.push(mem);
   }
 
+  if (params.creatorId === ASTROLOGY_AI_ID) {
+    const chartFacts = aiUserMemoryService.getRememberedChartFacts(params.userId, params.creatorId);
+    blocks.push(buildDailyStarReadingPrompt(chartFacts, starReadingDay()));
+  }
+
   if (caps.hiveCollaboration) {
     const peers = formatHivePeerContext(params.creatorId);
     if (peers) blocks.push(peers);
@@ -275,6 +312,27 @@ export function recordHiveInteraction(params: {
     params.creatorId,
     params.userMessage,
   );
+  if (params.creatorId === ASTROLOGY_AI_ID) {
+    aiUserMemoryService.rememberChartFactsFromMessage(
+      params.userId,
+      params.creatorId,
+      params.userMessage,
+    );
+    if (isDailyReadingRequest(params.userMessage)) {
+      const day = starReadingDay();
+      const hasBirth = aiUserMemoryService
+        .getRememberedChartFacts(params.userId, params.creatorId)
+        .some((item) => item.startsWith("chart:date:"));
+      if (hasBirth) {
+        aiUserMemoryService.rememberDailyReading(
+          params.userId,
+          params.creatorId,
+          day,
+          params.aiReply,
+        );
+      }
+    }
+  }
   aiUserMemoryService.initializeUser(params.userId, USER_SHARED_NOTEBOOK_CREATOR_ID, "User");
   aiUserMemoryService.rememberShopAssetsFromMessage(
     params.userId,

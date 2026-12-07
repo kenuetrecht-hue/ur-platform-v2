@@ -336,6 +336,7 @@ const CREATOR_VOICE_PERSONA: Record<string, AiPersonaVoiceKey> = {
   "ai-realestate-001": "REAL_ESTATE_MASTER",
   "ai-business-001": "REAL_ESTATE_MASTER",
   "ai-funding-001": "REAL_ESTATE_MASTER",
+  "ai-astrology-001": "STEWARD",
 };
 
 /** Every chat AI can speak — mapped voice, or a category fallback. */

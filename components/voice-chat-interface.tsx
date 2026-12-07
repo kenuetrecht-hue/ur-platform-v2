@@ -48,11 +48,13 @@ export function VoiceChatInterface({
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [handsFree, setHandsFree] = useState(true);
   const [draft, setDraft] = useState("");
   const [pendingAttachments, setPendingAttachments] = useState<PickedChatAttachment[]>([]);
   const [textFocusNonce, setTextFocusNonce] = useState(0);
   const sendChat = trpc.aiCreators.sendMessage.useMutation();
   const recognitionRef = useRef<any>(null);
+  const handsFreeRef = useRef(true);
   const handleUserMessageRef = useRef<(text: string) => void>(() => undefined);
   const { ref: scrollViewRef } = useScrollChatToNewest(messages.length);
 
@@ -216,6 +218,13 @@ export function VoiceChatInterface({
         // Continue even if speech fails
       } finally {
         setIsSpeaking(false);
+        if (handsFreeRef.current && recognitionRef.current) {
+          try {
+            recognitionRef.current.start();
+          } catch {
+            /* The mic is already open. */
+          }
+        }
       }
     } catch (err) {
       if (files.length > 0) setPendingAttachments(files);
@@ -258,6 +267,8 @@ export function VoiceChatInterface({
 
   // Stop listening for speech
   const stopListening = () => {
+    handsFreeRef.current = false;
+    setHandsFree(false);
     if (recognitionRef.current && isListening) {
       try {
         recognitionRef.current.stop();
@@ -421,6 +432,18 @@ export function VoiceChatInterface({
           ]}
         >
           <Text style={{ color: "#fff", fontWeight: "800" }}>{isListening ? "Stop" : "Talk"}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityLabel="Keep talking"
+          onPress={() => {
+            setHandsFree((on) => {
+              handsFreeRef.current = !on;
+              return !on;
+            });
+          }}
+          style={[chatRailButtonStyle, { backgroundColor: handsFree ? colors.primary : colors.surface, borderColor: colors.border }]}
+        >
+          <Text style={{ color: handsFree ? "#fff" : colors.foreground, fontWeight: "800" }}>Keep talking</Text>
         </TouchableOpacity>
             </>
           }

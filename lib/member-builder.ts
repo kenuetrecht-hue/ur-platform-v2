@@ -1,18 +1,21 @@
 /**
- * Member builders: TechBuilder (websites and logos), GameForge, ChainSmith, Logo & Brand.
- * They teach the code and can save a sandbox project. They do not change urplatform.llc.
+ * Member builders: websites, apps, logos, games, and teaching chains.
+ * They teach the code and save it in the member's sandbox. They do not change urplatform.llc.
  */
 
 import { sandboxLayerAdvice } from "./sandbox-layers";
 
-export type MemberBuilderKind = "website" | "logo" | "game" | "chain";
+export type MemberBuilderKind = "website" | "app" | "logo" | "game" | "chain" | "software";
 
 const BUILDERS: Record<string, MemberBuilderKind[]> = {
-  "ai-coder-001": ["website", "logo"],
+  "ai-coder-001": ["website", "app", "logo", "software"],
   "ai-logo-brand-001": ["logo"],
   "ai-game-dev-001": ["game"],
   "ai-blockchain-001": ["chain"],
 };
+
+const REFUSED_BUILD =
+  /\b(malware|ransomware|keylogger|steal(?:ing)? (?:passwords|credentials)|exploit kit|reverse shell|ddos|botnet|phishing kit)\b/i;
 
 export function memberBuilderKinds(creatorId: string): MemberBuilderKind[] {
   return BUILDERS[creatorId] ?? [];
@@ -22,15 +25,21 @@ export function isMemberBuilder(creatorId: string): boolean {
   return memberBuilderKinds(creatorId).length > 0;
 }
 
+export function isRefusedBuildRequest(text: string): boolean {
+  return REFUSED_BUILD.test(text);
+}
+
 export function isMemberBuildRequest(text: string): boolean {
+  if (isRefusedBuildRequest(text)) return false;
   const lower = text.toLowerCase();
-  const asks =
-    /\b(build|make|create|code|design|write|teach me to (build|code|write))\b/.test(lower);
+  const asks = /\b(build|make|create|code|design|write|program|scaffold)\b/.test(lower);
+  if (!asks) return false;
   const subject =
-    /\b(website|web site|site|webpage|web page|landing|app|logo|brand|svg|game|crypto|blockchain|chain|smart contract|contract)\b/.test(
+    /\b(website|web site|site|webpage|web page|landing|app|application|logo|brand|svg|game|crypto|blockchain|chain|smart contract|contract|program|script|api|library|cli|bot|tool|component|server|function|python|javascript|typescript|html|css)\b/.test(
       lower,
     );
-  return asks && subject;
+  if (subject) return true;
+  return /\b(build|code|program|scaffold)\b/.test(lower) && lower.trim().length >= 12;
 }
 
 export function memberBuildKind(creatorId: string, text: string): MemberBuilderKind | null {
@@ -38,8 +47,14 @@ export function memberBuildKind(creatorId: string, text: string): MemberBuilderK
   if (!kinds.length || !isMemberBuildRequest(text)) return null;
   const lower = text.toLowerCase();
   if (kinds.includes("logo") && /\b(logo|brand|svg)\b/.test(lower)) return "logo";
+  if (kinds.includes("app") && /\b(mobile app|phone app|expo|react native)\b/.test(lower)) return "app";
+  if (kinds.includes("app") && /\bapp\b/.test(lower) && !/\bweb\b/.test(lower)) return "app";
+  if (kinds.includes("website") && /\b(website|web site|site|webpage|web page|landing|web app)\b/.test(lower)) {
+    return "website";
+  }
   if (kinds.includes("game") && /\bgame\b/.test(lower)) return "game";
   if (kinds.includes("chain") && /\b(crypto|blockchain|chain|contract)\b/.test(lower)) return "chain";
+  if (kinds.includes("software")) return "software";
   if (kinds.includes("website")) return "website";
   return kinds[0] ?? null;
 }
@@ -134,6 +149,17 @@ frame();
       },
     ];
   }
+  if (kind === "app" || kind === "software") {
+    const file = kind === "app" ? "App.tsx" : "main.js";
+    const content =
+      kind === "app"
+        ? `import { Text, View } from "react-native";\n\nexport default function App() {\n  return (\n    <View>\n      <Text>My app</Text>\n    </View>\n  );\n}\n`
+        : `function main() {\n  console.log("My program");\n}\n\nmain();\n`;
+    return [
+      { path: file, content },
+      { path: "README.md", content: "# Practice\n\nOriginal code. Explain each change before you ship it.\n" },
+    ];
+  }
   return [
     {
       path: "chain.js",
@@ -162,10 +188,16 @@ console.log(genesis, next);
 
 export function memberBuilderPrompt(kind: MemberBuilderKind): string {
   const teach =
-    "Teach the person to write this themselves. Explain each important line in plain language, then give them one small change to try. Original work only.";
-  const layers = sandboxLayerAdvice(kind);
+    "Teach the person to write this themselves. Explain each important line in plain language, then give them one small change to try. Original work only. After the explanation, end with one json fence and nothing after it: {\"patches\":[{\"path\":\"file\",\"action\":\"create\",\"content\":\"full file\"}]}. At most 8 files. Those files are saved in their sandbox.";
+  const layers = sandboxLayerAdvice(kind === "app" || kind === "software" ? "website" : kind);
   if (kind === "website") {
     return `${teach} You are building a website in their sandbox (index.html, styles.css, main.js). Match what they asked for. Do not copy a famous site. ${layers}`;
+  }
+  if (kind === "app") {
+    return `${teach} You are building a small app in App.tsx. Match what they asked for. ${layers}`;
+  }
+  if (kind === "software") {
+    return `${teach} You are building the program they asked for. Pick a few source files in the language they named. ${layers}`;
   }
   if (kind === "logo") {
     return `${teach} You are building an original logo as SVG in logo.svg plus a short brand.html sheet. Do not copy a trademark or a famous mark. No script tags inside the SVG. ${layers}`;
@@ -174,4 +206,48 @@ export function memberBuilderPrompt(kind: MemberBuilderKind): string {
     return `${teach} You are building a small original game in index.html and game.js. No cheats, no DRM bypass, no asset theft. ${layers}`;
   }
   return `${teach} You are building a teaching blockchain in chain.js. Say clearly it is not Bitcoin or Ethereum and it moves no real money. No investment advice, mixers, key theft, or exploit kits. ${layers}`;
+}
+
+const SAFE_SOURCE = /^[a-zA-Z0-9._/-]+$/;
+const BLOCKED_EXT = /\.(exe|dll|bat|cmd|ps1|scr|msi|com|apk|ipa)$/i;
+
+export function codeFilesFromReply(reply: string): StarterFile[] {
+  const files: StarterFile[] = [];
+  const seen = new Set<string>();
+  const push = (path: string, content: string) => {
+    const clean = path.replace(/^\/+/, "").slice(0, 180);
+    if (!clean || seen.has(clean) || files.length >= 8) return;
+    if (clean.includes("..") || !SAFE_SOURCE.test(clean) || BLOCKED_EXT.test(clean)) return;
+    if (/child_process|eval\s*\(|new\s+Function/i.test(content)) return;
+    if (clean.endsWith(".svg") && /<script/i.test(content)) return;
+    seen.add(clean);
+    files.push({ path: clean, content: content.slice(0, 200_000) });
+  };
+
+  const jsonMatch = reply.match(/```(?:json)?\s*(\{[\s\S]*?"patches"[\s\S]*?\})\s*```/);
+  if (jsonMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(jsonMatch[1]) as { patches?: Array<{ path?: string; content?: string }> };
+      for (const patch of parsed.patches ?? []) {
+        if (patch.path && patch.content != null) push(String(patch.path), String(patch.content));
+      }
+    } catch {
+      /* The fences below still count. */
+    }
+  }
+
+  const fence = /```([^\n`]*)\n([\s\S]*?)```/g;
+  for (const match of reply.matchAll(fence)) {
+    const info = match[1] ?? "";
+    let body = match[2] ?? "";
+    if (/"patches"/.test(body)) continue;
+    const named = info.match(/([a-zA-Z0-9._/-]+\.[a-zA-Z0-9]+)/);
+    const first = body.split(/\r?\n/, 1)[0] ?? "";
+    const fileLine = first.match(/^(?:\/\/|<!--|#)\s*file:\s*(\S+)/i);
+    const path = fileLine?.[1] ?? named?.[1];
+    if (!path) continue;
+    if (fileLine) body = body.slice(first.length).replace(/^\r?\n/, "");
+    push(path, body);
+  }
+  return files;
 }

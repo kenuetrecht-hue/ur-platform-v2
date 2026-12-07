@@ -19,6 +19,7 @@ import { DashboardScreen } from "@/components/dashboard-screen";
 import { PROFILE_HUB_TABS } from "@/lib/home-hub";
 import { withAlpha } from "@/lib/brand-theme";
 import { AllowCallNotifications } from "@/components/allow-call-notifications";
+import { MemberDeskPanel } from "@/components/member-desk-panel";
 
 const ROLE_LABELS: Record<string, string> = {
   creator: "Content creator",
@@ -115,6 +116,7 @@ export default function ProfileScreen() {
               ) : null}
             </View>
             <AllowCallNotifications />
+            <MemberDeskPanel />
             {myLink.data ? (
               <CustomLinkCard
                 customUrl={myLink.data.customUrl}

@@ -12,7 +12,8 @@ export function normalizeChatAttachmentMime(
 ): ChatAttachmentMimeType | null {
   const raw = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
   if (raw === "image/jpg" || raw === "image/pjpeg" || raw === "image/jfif") return "image/jpeg";
-  if (raw === "text/csv" || raw === "text/markdown" || raw === "text/x-markdown") return "text/plain";
+  if (raw === "text/csv" || raw === "text/tab-separated-values") return "text/csv";
+  if (raw === "text/markdown" || raw === "text/x-markdown") return "text/plain";
   if (ALLOWED.has(raw)) return raw as ChatAttachmentMimeType;
 
   const ext = fileName?.trim().toLowerCase().split(".").pop() ?? "";
@@ -21,7 +22,8 @@ export function normalizeChatAttachmentMime(
   if (ext === "webp") return "image/webp";
   if (ext === "gif") return "image/gif";
   if (ext === "pdf") return "application/pdf";
-  if (ext === "txt" || ext === "csv" || ext === "md" || ext === "text") return "text/plain";
+  if (ext === "txt" || ext === "md" || ext === "text") return "text/plain";
+  if (ext === "csv" || ext === "tsv") return "text/csv";
   return null;
 }
 

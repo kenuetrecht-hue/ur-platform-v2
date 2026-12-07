@@ -44,7 +44,6 @@ export const HIVE_CAPABILITY_OVERRIDES: Partial<
   Record<string, Partial<HiveCapabilityFlags>>
 > = {
   contentmate: { imageGeneration: true },
-  linguamate: { webSearch: false },
   "ai-creative-001": { imageGeneration: true },
   "ai-logo-brand-001": { imageGeneration: true },
   "ai-author-001": { imageGeneration: true },
@@ -56,11 +55,19 @@ export const HIVE_CAPABILITY_OVERRIDES: Partial<
 };
 
 export function getHiveCapabilities(creatorId: string): HiveCapabilityFlags {
-  return {
+  const flags: HiveCapabilityFlags = {
     ...DEFAULT_HIVE_CAPABILITIES,
     ...HIVE_CAPABILITY_OVERRIDES[creatorId],
     photoAnalysis: true,
   };
+  if (
+    creatorId === "ai-3d-specialist" ||
+    creatorId === "ai-musician-001" ||
+    JOBSITE_LOOKUP_CREATOR_IDS.has(creatorId)
+  ) {
+    flags.imageGeneration = true;
+  }
+  return flags;
 }
 
 /** Domain keywords — used to route problems to the dominant specialist */
@@ -162,6 +169,12 @@ export const DOMAIN_KEYWORDS: Record<string, string[]> = {
   "ai-poet-001": ["poem", "poetry", "haiku", "sonnet", "verse", "spoken word", "stanza", "rhyme"],
   "ai-logo-brand-001": ["logo", "brand", "branding", "identity", "typography", "color palette", "mark", "wordmark"],
   "ai-business-001": ["business", "strategy", "startup", "kpi", "growth", "operations"],
+  "ai-astrology-001": [
+    "astrology", "horoscope", "zodiac", "numerology", "birth chart", "natal chart",
+    "sun sign", "rising sign", "moon sign", "chinese zodiac", "chinese astrology",
+    "bazi", "four pillars", "zi wei", "nine star", "kyusei", "onmyodo",
+    "vedic", "jyotish", "life path", "pythagorean", "chaldean",
+  ],
   "ai-funding-001": [
     "funding", "grant", "grants", "loan", "sba", "startup capital", "financing",
     "investor", "angel", "venture", "sbir", "sttr", "cdfi", "microloan",
@@ -317,6 +330,7 @@ export const HIVE_PEER_GRAPH: Record<string, string[]> = {
     "ai-marketing-001",
     "ai-realestate-001",
   ],
+  "ai-astrology-001": ["ai-wellness-001", "ai-math-001", "ai-creative-001", "ai-poet-001"],
   "ai-legal-001": ["ai-attorney-001", "ai-attorney-criminal-001", "platform-security-ai", "ai-realestate-001"],
   "ai-attorney-001": [
     "ai-legal-001",
@@ -379,6 +393,14 @@ You are part of the **UR AI Hive** — a network of specialist assistants that c
 const WEB_SEARCH_TRIGGERS =
   /\b(latest|current|today|now|2024|2025|2026|price|cost|code|standard|regulation|news|update|recent|market|rate|law|recall|specification|specs|grant|grants\.gov|sba|deadline|loan program|funding)\b/i;
 
+/** Facts that go stale, or a how-to that should show a source. Greetings stay local. */
+const STALE_FACT_TRIGGERS =
+  /\b(how (much|many|do i|to)|what('s| is) the|who is|when is|where (is|can)|price|law|rule|deadline|news|today|this week|recall|manual|spec|grant|version|release|documentation|official|according to)\b/i;
+
+export function isResearchRequest(message: string): boolean {
+  return /\b(research|deep dive|compare sources|cite your sources|literature review)\b/i.test(message);
+}
+
 /** Field specialists look up any OEM brand/model — old or new — when the user is on the job. */
 export const JOBSITE_LOOKUP_CREATOR_IDS = new Set([
   "ai-cnc-master-001",
@@ -430,7 +452,9 @@ export function shouldRunWebSearch(
   creatorId?: string,
 ): boolean {
   if (!capabilities.webSearch) return false;
-  if (WEB_SEARCH_TRIGGERS.test(message)) return true;
+  if (WEB_SEARCH_TRIGGERS.test(message) || STALE_FACT_TRIGGERS.test(message) || isResearchRequest(message)) {
+    return true;
+  }
   if (
     creatorId === "platform-business-steward-ai" &&
     /\b(ads?|advertis|facebook|instagram|tiktok|google ads|meta ads|cpc|cpm|seo|stripe|app store|play console|inbiz|estimated tax|es-40|1040-es|intime|irs|kyc|aso|turnstile|apple developer|play console|unit economics|cac|ltv|landing)\b/i.test(

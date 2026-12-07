@@ -700,6 +700,7 @@ export async function handleCreatorAiChat(params: {
         message,
         userId,
         isPlatformOwner: params.ctx.isPlatformOwner,
+        reply,
       }).catch(() => null);
       if (saved?.note) reply += saved.note;
     }

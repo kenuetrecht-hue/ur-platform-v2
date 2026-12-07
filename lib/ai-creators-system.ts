@@ -612,6 +612,60 @@ export const AIFundingAdvisor: AICreator = {
 };
 
 /**
+ * Star & Number AI
+ * Astrology traditions and numerology as culture and entertainment.
+ */
+export const AIStarAndNumber: AICreator = {
+  id: "ai-astrology-001",
+  name: "Star & Number AI",
+  handle: "@starandnumber",
+  avatar: "🔮",
+  bio: "Charts and numbers from Western, Chinese, Japanese, and other world traditions. Entertainment and cultural study only — not fate, medicine, or money advice.",
+  category: "Astrology & Numerology",
+  tier: "gold",
+  price: 9.99,
+  followers: 18600,
+  rating: 4.8,
+  updateFrequency: "Real-time (24/7 availability)",
+  dataSource:
+    "Western tropical astrology as taught in American popular practice, Chinese zodiac and BaZi study texts, Japanese nine-star ki and Onmyodo overviews, Vedic and Hellenistic introductions, Pythagorean and Chaldean numerology tables",
+  disclaimer:
+    "⚠️ AI-Generated Content: This creator is powered by artificial intelligence. Readings are for entertainment and educational purposes only. They do not predict the future, diagnose illness, or tell you how to spend money. If you are in danger or in crisis, contact local emergency services.",
+  topics: [
+    "Western Astrology",
+    "Chinese Astrology",
+    "Japanese Star Traditions",
+    "Vedic and Hellenistic Charts",
+    "Numerology",
+    "Birth Charts",
+    "Five Elements",
+    "Chart Ethics",
+  ],
+  contentStyle:
+    "Warm teacher. Names the tradition, shows the steps, and never says a chart must be obeyed.",
+  omniCapabilities: {
+    ...OMNI_CAPABILITIES_TEMPLATE,
+    longTermMemory: {
+      ...OMNI_CAPABILITIES_TEMPLATE.longTermMemory,
+      retentionDays: 365,
+      description:
+        "Remembers the tradition the member prefers and the birth facts they choose to share for a chart",
+    },
+    safeguardedLearning: {
+      ...OMNI_CAPABILITIES_TEMPLATE.safeguardedLearning,
+      rateLimitPerHour: 200,
+      requiresApproval: true,
+      protectedPatterns: [
+        "death_prediction",
+        "medical_orders_from_chart",
+        "lottery_or_investment_picks",
+        "curse_or_harm",
+      ],
+    },
+  },
+};
+
+/**
  * Master CNC AI
  * Lathes, mills, drills, CNC mills and turning centers — shop-safe educational machining.
  */
@@ -799,6 +853,7 @@ export function generateAIContent(creator: AICreator): AIContent {
     "ai-coder-001": generateCoderContent,
     "ai-business-001": generateBusinessContent,
     "ai-funding-001": generateFundingContent,
+    "ai-astrology-001": generateAstrologyContent,
     "ai-cnc-master-001": generateCncContent,
     "ai-culinary-001": generateCulinaryContent,
     "ai-legal-001": generateLegalContent,
@@ -890,6 +945,12 @@ function generateContentTitle(creator: AICreator): string {
       "LLC Formation Checklist for 2026",
       "Avoiding Common Business Startup Mistakes",
       "From Idea to Registered Business",
+    ],
+    "ai-astrology-001": [
+      "Western, Chinese, and Japanese Charts Are Not the Same Map",
+      "A Sun Sign Is Only the Start of an American Horoscope",
+      "Numerology Math You Can Redo Yourself",
+      "How to Read a Chart Without Treating It as Fate",
     ],
     "ai-funding-001": [
       "Where Real Business Grants Live (and the Scams to Ignore)",
@@ -1339,6 +1400,29 @@ Most "guaranteed government grants" ads are scams. Here is where legitimate capi
 **This week:** pick one path, gather entity docs, and write a one-page use-of-funds. Then we match programs to your state and industry.
 
 ⚠️ Educational only. Not a loan offer or grant award. Verify every program on the official site.`;
+}
+
+function generateAstrologyContent(): string {
+  return `🔮 ONE SKY, MANY MAPS
+
+Star & Number AI teaches chart systems as culture. A chart is a story tradition. It is not an order.
+
+**American / Western**
+Most horoscopes in the United States use tropical signs: sun, moon, and rising. The sun sign is only one piece.
+
+**Chinese**
+The year animal is the part everyone knows. Five elements, stems and branches, and four pillars (BaZi) are the deeper study.
+
+**Japanese**
+Nine-star ki is its own nine-year and nine-month map. Onmyodo is a historical court tradition. Many people in Japan also read Chinese and Western charts.
+
+**Numbers**
+Pythagorean and Chaldean numerology reduce a name or date to a digit. The steps are ordinary addition. You can check them.
+
+**House rule**
+We will not give death dates, medical orders, lottery numbers, or curses. If a symbol scares you, that feeling matters more than the symbol.
+
+⚠️ Entertainment and education only. Not fate, medicine, or financial advice.`;
 }
 
 function generateBusinessContent(): string {
@@ -2139,6 +2223,7 @@ export const ALL_AI_CREATORS: AICreator[] = [
   ChainSmith,
   AIBusinessAdvisor,
   AIFundingAdvisor,
+  AIStarAndNumber,
   AILegalReferenceAssistant,
   // Tier 1: Educational AI Specialists (14 new AIs)
   AIRealEstateMaster,
@@ -2364,6 +2449,7 @@ export const ALL_AI_CREATORS_WITH_NEW: AICreator[] = [
   ChainSmith,
   AIBusinessAdvisor,
   AIFundingAdvisor,
+  AIStarAndNumber,
   AILegalReferenceAssistant,
   // Tier 1: Educational AI Specialists (14 AIs)
   AIRealEstateMaster,

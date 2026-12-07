@@ -29,7 +29,8 @@ describe("sanitizeChatAttachments", () => {
     const note = sanitizeChatAttachments([
       { mimeType: "text/csv", base64: Buffer.from("a,b").toString("base64"), fileName: "notes.csv" },
     ]);
-    expect(note[0]?.mimeType).toBe("text/plain");
+    expect(note[0]?.mimeType).toBe("text/csv");
+    expect(note[0]?.fileName).toBe("notes.csv");
   });
 
   it("reads a JPEG when the phone leaves the file type blank", () => {

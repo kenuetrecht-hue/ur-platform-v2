@@ -17,10 +17,22 @@ Answer in this order:
 Notes from other assistants in this prompt did not see the photo. When they disagree with the photo, trust the photo.
 `.trim();
 
+const SPREADSHEET_PROMPT = `
+## Spreadsheet or table file
+If the attached text is rows separated by commas, tabs, or line breaks, treat it as a table.
+Name the columns you can see. Totals, filters, and comparisons must use only rows that are in the file.
+Say when a column is missing. Do not invent prices, names, or counts.
+`.trim();
+
 export function withChatVisionInstruction(
   systemPrompt: string,
-  attachments: Array<{ mimeType: string }> | undefined,
+  attachments: Array<{ mimeType: string; fileName?: string }> | undefined,
 ): string {
   if (!attachments?.length) return systemPrompt;
-  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}`;
+  const table = attachments.some((file) => {
+    const name = (file.fileName ?? "").toLowerCase();
+    return file.mimeType === "text/csv" || name.endsWith(".csv") || name.endsWith(".tsv");
+  });
+  const extra = table ? `\n\n${SPREADSHEET_PROMPT}` : "";
+  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}${extra}`;
 }

@@ -413,6 +413,29 @@ const HANDOFF_GRAPH: Record<string, HandoffSuggestion[]> = {
       route: "/(tabs)/ais",
     },
   ],
+  "ai-astrology-001": [
+    {
+      targetCreatorId: "ai-wellness-001",
+      targetName: "AI Wellness Coach",
+      reason: "A chart story got heavy. Wellness can help you settle.",
+      prefillPrompt: "A star reading left me uneasy. Help me calm down. This is not a medical visit.",
+      route: "/(tabs)/ais",
+    },
+    {
+      targetCreatorId: "ai-math-001",
+      targetName: "Math Mentor AI",
+      reason: "Check the numerology arithmetic step by step.",
+      prefillPrompt: "Walk me through the addition and reduction in a numerology life-path calculation so I can check the math.",
+      route: "/(tabs)/ais",
+    },
+    {
+      targetCreatorId: "ai-poet-001",
+      targetName: "Poet AI",
+      reason: "Turn a chart image into a poem, not a prediction.",
+      prefillPrompt: "Write a short poem inspired by these chart symbols. Keep it as art, not a forecast.",
+      route: "/(tabs)/ais",
+    },
+  ],
   "ai-marina-mechanic-001": [
     {
       targetCreatorId: "ai-3d-specialist",

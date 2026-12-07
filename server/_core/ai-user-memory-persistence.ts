@@ -199,3 +199,79 @@ export async function hydrateRecentAiUserMemory(): Promise<void> {
     console.warn("[ai-user-memory] boot hydrate failed:", error);
   }
 }
+
+export type MemberMemoryRow = {
+  creatorId: string;
+  tag: string;
+  label: string;
+};
+
+function labelForTag(tag: string): string {
+  const split = tag.indexOf(":");
+  return split >= 0 ? tag.slice(split + 1) : tag;
+}
+
+export async function listMemberMemory(userId: string): Promise<MemberMemoryRow[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db
+    .select({
+      creatorId: aiUserMemoryProfiles.creatorId,
+      recentTopicsJson: aiUserMemoryProfiles.recentTopicsJson,
+    })
+    .from(aiUserMemoryProfiles)
+    .where(eq(aiUserMemoryProfiles.userId, userId))
+    .limit(40);
+  const items: MemberMemoryRow[] = [];
+  for (const row of rows) {
+    let tags: string[] = [];
+    try {
+      const parsed = row.recentTopicsJson ? JSON.parse(row.recentTopicsJson) : [];
+      if (Array.isArray(parsed)) tags = parsed.filter((item) => typeof item === "string");
+    } catch {
+      tags = [];
+    }
+    for (const tag of tags) {
+      if (!/^(fact|learn|project|note|name|machine|chart):/.test(tag)) continue;
+      items.push({ creatorId: row.creatorId, tag: tag.slice(0, 240), label: labelForTag(tag).slice(0, 180) });
+    }
+  }
+  return items.slice(0, 80);
+}
+
+export async function replaceMemberMemoryTag(params: {
+  userId: string;
+  creatorId: string;
+  tag: string;
+  nextLabel: string | null;
+}): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const [row] = await db
+    .select()
+    .from(aiUserMemoryProfiles)
+    .where(
+      and(eq(aiUserMemoryProfiles.userId, params.userId), eq(aiUserMemoryProfiles.creatorId, params.creatorId)),
+    )
+    .limit(1);
+  if (!row?.recentTopicsJson) return;
+  let tags: string[] = [];
+  try {
+    const parsed = JSON.parse(row.recentTopicsJson);
+    if (Array.isArray(parsed)) tags = parsed.filter((item) => typeof item === "string");
+  } catch {
+    return;
+  }
+  const prefix = params.tag.includes(":") ? params.tag.slice(0, params.tag.indexOf(":") + 1) : "";
+  const next = tags.flatMap((tag) => {
+    if (tag !== params.tag) return [tag];
+    if (!params.nextLabel) return [];
+    return [`${prefix}${params.nextLabel.slice(0, 160)}`];
+  });
+  await db
+    .update(aiUserMemoryProfiles)
+    .set({ recentTopicsJson: JSON.stringify(next.slice(0, 24)) })
+    .where(eq(aiUserMemoryProfiles.id, row.id));
+  const profile = aiUserMemoryService.getUserProfile(params.userId, params.creatorId);
+  if (profile) profile.preferences.contentPreferences = next.slice(0, 24);
+}

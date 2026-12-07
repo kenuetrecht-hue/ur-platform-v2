@@ -12,11 +12,18 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover, interactive-widget=resizes-content"
         />
-        <title>UR Platform — AI specialists, creators, and 3D workspace</title>
+        <title>UR | One website, one app, one login</title>
         <meta
           name="description"
-          content="UR Platform: 44+ secure AI specialists, creator tools, 3D workspace, loyalty rewards, shop, and social hub. Install the app from this website — no App Store or Google Play required."
+          content="UR is one website and one app for adults 18+. Login once. Every specialist is here. Install it from your browser. No app store needed."
         />
+        <meta property="og:title" content="UR | One website, one app, one login" />
+        <meta
+          property="og:description"
+          content="One website and one app for adults 18+. Login once. Every specialist is here. Installs from your browser."
+        />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://urplatform.llc/" />
         <meta name="theme-color" content="#07080d" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

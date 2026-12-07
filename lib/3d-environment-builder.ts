@@ -113,6 +113,17 @@ export const AI3DModels: Record<string, AI3DModel> = {
     workspace: "dev_lab",
     description: "Helps write, debug, and optimize code",
   },
+  star_and_number_ai: {
+    id: "ai-astrology-001",
+    name: "Star & Number AI",
+    category: "culture",
+    avatar: "🔮",
+    color: { r: 0.45, g: 0.28, b: 0.72 },
+    uniform: "Star & Number AI",
+    tools: ["chart_wheel", "number_grid", "element_map"],
+    workspace: "study",
+    description: "Western, Chinese, Japanese, and number charts as culture and entertainment",
+  },
   funding_ai: {
     id: "ai-funding-001",
     name: "Funding AI",

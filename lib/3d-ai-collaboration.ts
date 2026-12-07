@@ -104,6 +104,12 @@ export const AI3DSpecializations: Record<string, string[]> = {
     "pitch_room_layout",
     "grant_checklist_wall",
   ],
+  "ai-astrology-001": [
+    "chart_wheel",
+    "element_map",
+    "number_grid",
+    "tradition_compare",
+  ],
   "ai-cnc-master-001": [
     "machine_layout",
     "fixture_visualization",

@@ -26,6 +26,7 @@ export const AI_CREATOR_CATALOG: AiCreatorCatalogEntry[] = [
   { id: "ai-blockchain-001", name: "ChainSmith", avatar: "⛓️", category: "Technology", mission: "Teach and build blockchains — lessons, working chain code, and smart-contract labs." },
   { id: "ai-business-001", name: "AI Business Advisor", avatar: "📊", category: "Business", mission: "Business strategy and operations guidance." },
   { id: "ai-funding-001", name: "Funding AI", avatar: "💰", category: "Business", mission: "Find startup capital and business financing — grants, loans, state/federal programs, and private financiers." },
+  { id: "ai-astrology-001", name: "Star & Number AI", avatar: "🔮", category: "Astrology & Numerology", mission: "A daily horoscope, a daily numerology reading, and one combined life-path reading for the person who is signed in." },
   { id: "ai-legal-001", name: "AI Legal Reference Assistant", avatar: "⚖️", category: "Legal Reference", mission: "General legal information and research pointers." },
   { id: "ai-realestate-001", name: "Real Estate Master AI", avatar: "🏠", category: "Real Estate", mission: "Real estate education, market analysis, and transaction guidance." },
   { id: "ai-electrician-001", name: "Electrician Expert AI", avatar: "⚡", category: "Construction", mission: "Any brand, any year — look up the OEM panel or device, remember this site's gear, and troubleshoot electrical on the job." },

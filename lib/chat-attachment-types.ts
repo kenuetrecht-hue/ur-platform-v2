@@ -10,6 +10,7 @@ export const CHAT_ATTACHMENT_MIME_TYPES = [
   "image/gif",
   "application/pdf",
   "text/plain",
+  "text/csv",
 ] as const;
 
 export type ChatAttachmentMimeType = (typeof CHAT_ATTACHMENT_MIME_TYPES)[number];

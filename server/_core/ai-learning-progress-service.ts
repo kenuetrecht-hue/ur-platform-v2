@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import type { LearningLevel } from "./ai-learning-mode";
+import { saveLearningProgress, loadLearningProgress } from "./ai-learning-progress-persistence";
 
 export type LearningProgressRecord = {
   userId: string;
@@ -55,6 +56,7 @@ export function updateLearningProgress(
   const record = getLearningProgress(userId, creatorId);
   Object.assign(record, patch, { updatedAt: new Date().toISOString() });
   progressStore.set(storeKey(userId, creatorId), record);
+  void saveLearningProgress(record);
   return record;
 }
 
@@ -76,6 +78,7 @@ export function recordLessonComplete(
     record.practiceSessions += 1;
   }
   progressStore.set(storeKey(userId, creatorId), record);
+  void saveLearningProgress(record);
   return record;
 }
 
@@ -90,4 +93,16 @@ export function createPracticeQuestionSet(
     topic,
     question: `[${creatorName}] Practice ${i + 1}: Explain ${topic} as if teaching a new apprentice. What are the 3 most important things to remember?`,
   }));
+}
+
+export async function hydrateUserLearningProgress(userId: string): Promise<void> {
+  const rows = await loadLearningProgress(userId);
+  for (const row of rows) {
+    const key = storeKey(row.userId, row.creatorId);
+    if (!progressStore.has(key)) progressStore.set(key, row);
+  }
+}
+
+export function listStoredLearningProgress(userId: string): LearningProgressRecord[] {
+  return [...progressStore.values()].filter((row) => row.userId === userId && row.lessonsCompleted > 0);
 }

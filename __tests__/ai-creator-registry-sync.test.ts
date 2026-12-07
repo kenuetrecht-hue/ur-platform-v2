@@ -21,6 +21,7 @@ import { getCatalogCreator } from "../lib/ai-creator-catalog";
 
 const MARINA_ID = "ai-marina-mechanic-001";
 const FUNDING_ID = "ai-funding-001";
+const ASTROLOGY_ID = "ai-astrology-001";
 const CNC_ID = "ai-cnc-master-001";
 const CULINARY_ID = "ai-culinary-001";
 const CHAIN_SMITH_ID = "ai-blockchain-001";
@@ -110,6 +111,35 @@ describe("Funding AI", () => {
     expect(def).toBeDefined();
     expect(getCurriculumForCreator(def!).length).toBeGreaterThanOrEqual(8);
     expect(getCurriculumForCreator(def!).some((m) => /grant|SBA|capital/i.test(m.title))).toBe(true);
+  });
+});
+
+describe("Star & Number AI", () => {
+  it("is registered on server and in the client catalog", () => {
+    expect(isCreatorAiId(ASTROLOGY_ID)).toBe(true);
+    expect(ALL_CREATOR_AI_IDS).toContain(ASTROLOGY_ID);
+    expect(getCatalogCreator(ASTROLOGY_ID)?.name).toBe("Star & Number AI");
+    expect(getCatalogCreator(ASTROLOGY_ID)?.category).toBe("Astrology & Numerology");
+  });
+
+  it("covers Western, Chinese, Japanese, and numerology, and refuses fate claims", () => {
+    const def = getCreatorAi(ASTROLOGY_ID);
+    expect(def?.inScope.join(" ")).toMatch(/daily|Western|Chinese|Japanese|numerology|combined/i);
+    expect(def?.outOfScope.join(" ")).toMatch(/death|lottery|curse/i);
+  });
+
+  it("routes chart questions to this specialist", () => {
+    expect(scoreCreatorDomainMatch(ASTROLOGY_ID, "Read my birth chart in Western astrology")).toBeGreaterThan(0);
+    expect(scoreCreatorDomainMatch(ASTROLOGY_ID, "What is my Chinese zodiac and life path numerology?")).toBeGreaterThan(1);
+  });
+
+  it("has hive peers, a wellness handoff, and a learn curriculum", () => {
+    expect(getHivePeers(ASTROLOGY_ID)).toContain("ai-wellness-001");
+    expect(getHandoffSuggestions(ASTROLOGY_ID).some((h) => h.targetCreatorId === "ai-wellness-001")).toBe(true);
+    const def = getCreatorAi(ASTROLOGY_ID);
+    expect(def).toBeDefined();
+    expect(getCurriculumForCreator(def!).length).toBeGreaterThanOrEqual(8);
+    expect(getCurriculumForCreator(def!).some((m) => /Chinese|Japanese|Western|Numerology/i.test(m.title))).toBe(true);
   });
 });
 

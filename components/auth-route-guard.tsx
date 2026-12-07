@@ -48,7 +48,7 @@ function isAuthRoute(segments: string[]): boolean {
 
 function isPublicMarketing(segments: string[]): boolean {
   const root = segments[0];
-  return root === "welcome" || root === "handoff" || root === "link" || root === undefined;
+  return root === "welcome" || root === "handoff" || root === "link" || root === "learn" || root === undefined;
 }
 
 function isDownloadRoute(segments: string[]): boolean {

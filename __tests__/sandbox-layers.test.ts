@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SANDBOX_LAYER_PRICE_USD } from "../lib/sandbox-layers";
-import { isMemberBuildRequest, memberBuildKind, starterFilesFor } from "../lib/member-builder";
+import { isMemberBuildRequest, memberBuildKind, starterFilesFor, codeFilesFromReply } from "../lib/member-builder";
 import { SANDBOX_TIERS } from "../server/_core/coder-sandbox-service";
 import { GAME_SANDBOX_TIERS } from "../server/_core/game-dev-sandbox-service";
 import { saveMemberBuild } from "../server/_core/member-builder-service";
@@ -33,6 +33,7 @@ describe("member builders", () => {
     expect(memberBuildKind("ai-coder-001", "design a logo")).toBe("logo");
     expect(memberBuildKind("ai-game-dev-001", "make a game")).toBe("game");
     expect(memberBuildKind("ai-blockchain-001", "build a blockchain")).toBe("chain");
+    expect(memberBuildKind("ai-coder-001", "build a calculator")).toBe("software");
     expect(isMemberBuildRequest("hello")).toBe(false);
   });
 
@@ -57,6 +58,13 @@ describe("member builders", () => {
     });
     expect(saved?.paths).toContain("index.html");
     expect(saved?.note).toMatch(/did not change urplatform/i);
+  });
+
+  it("reads the files the specialist wrote and drops unsafe ones", () => {
+    const files = codeFilesFromReply(
+      'Here is the page.\n```json\n{"patches":[{"path":"index.html","action":"create","content":"<h1>Hi</h1>"},{"path":"../secret.txt","content":"no"},{"path":"logo.svg","content":"<svg><script>bad</script></svg>"}]}\n```',
+    );
+    expect(files.map((file) => file.path)).toEqual(["index.html"]);
   });
 
   it("gives Logo & Brand a self-paced path", () => {

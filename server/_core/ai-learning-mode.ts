@@ -82,6 +82,11 @@ import {
   isFundingTeachingCreator,
 } from "./funding-teaching-curriculum";
 import {
+  buildAstrologyTeachingPromptAddition,
+  getAstrologyTeachingModules,
+  isAstrologyTeachingCreator,
+} from "./astrology-teaching-curriculum";
+import {
   buildCncTeachingPromptAddition,
   getCncTeachingModules,
   isCncTeachingCreator,
@@ -303,6 +308,9 @@ export function getCurriculumForCreator(def: CreatorAiDefinition): LearningModul
   if (isFundingTeachingCreator(def.id)) {
     return getFundingTeachingModules();
   }
+  if (isAstrologyTeachingCreator(def.id)) {
+    return getAstrologyTeachingModules();
+  }
   if (isCncTeachingCreator(def.id)) {
     return getCncTeachingModules();
   }
@@ -380,6 +388,7 @@ ${isBlueprintTeachingCreator(def.id) ? `\n\n${buildBlueprintTeachingPromptAdditi
 ${isCreativeTeachingCreator(def.id) ? `\n\n${buildCreativeTeachingPromptAddition(def.id, level, mode, topic)}` : ""}
 ${isLegalMasterTeachingCreator(def.id) ? `\n\n${buildLegalMasterTeachingPromptAddition(def.id, level, mode, topic)}` : ""}
 ${isFundingTeachingCreator(def.id) ? `\n\n${buildFundingTeachingPromptAddition(level, mode, topic)}` : ""}
+${isAstrologyTeachingCreator(def.id) ? `\n\n${buildAstrologyTeachingPromptAddition(level, mode, topic)}` : ""}
 ${isCncTeachingCreator(def.id) ? `\n\n${buildCncTeachingPromptAddition(level, mode, topic)}` : ""}
 ${isCulinaryTeachingCreator(def.id) ? `\n\n${buildCulinaryTeachingPromptAddition(level, mode, topic)}` : ""}
 ${isReadingTeachingCreator(def.id) ? `\n\n${buildReadingTeachingPromptAddition(level, mode, topic)}` : ""}

@@ -22,7 +22,7 @@ import { TechBuilderSandboxPanel } from "@/components/tech-builder-sandbox-panel
 import { TechBuilderLearnPanel } from "@/components/tech-builder-learn-panel";
 import { GameForgeSandboxPanel } from "@/components/game-forge-sandbox-panel";
 import { GameForgeLearnPanel } from "@/components/game-forge-learn-panel";
-import { isForgeSpecialist, forgeLearnLabel, isChainSmith } from "@/lib/forge-specialists";
+import { isForgeSpecialist, forgeLearnLabel, isChainSmith, isLogoBrand } from "@/lib/forge-specialists";
 import { TEACHING_CHAIN_STARTER_FILE } from "@/lib/teaching-blockchain-starter";
 
 import { AiLiveSessionsPanel } from "@/components/ai-live-sessions-panel";
@@ -211,6 +211,7 @@ export function AiCreatorPanel({
   const isTechBuilder = creatorId === "ai-coder-001";
   const isGameForge = creatorId === "ai-game-dev-001";
   const chainSmith = isChainSmith(creatorId);
+  const logoBrand = isLogoBrand(creatorId);
 
   const showLiveTab =
     !isOwnerOps &&
@@ -246,7 +247,7 @@ export function AiCreatorPanel({
         <TabPageScroll>
           <AiLiveSessionsPanel creatorId={creatorId} creatorName={creatorName} />
         </TabPageScroll>
-      ) : surface === "build" && (isTechBuilder || chainSmith) ? (
+      ) : surface === "build" && (isTechBuilder || chainSmith || logoBrand) ? (
         <TechBuilderSandboxPanel
           initialFilePath={sandboxSeed?.path ?? (chainSmith ? TEACHING_CHAIN_STARTER_FILE.path : undefined)}
           initialFileContent={

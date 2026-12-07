@@ -52,6 +52,7 @@ export const AI_HUB_CATEGORY_GROUPS: AiHubCategoryGroup[] = [
   { id: "legalMasters", label: "Legal Masters", emoji: "👔", categories: ["Legal Masters"] },
   { id: "legal", label: "Legal", emoji: "⚖️", categories: ["Legal Reference"] },
   { id: "language", label: "Language", emoji: "🌍", categories: ["Language"] },
+  { id: "stars", label: "Stars", emoji: "🔮", categories: ["Astrology & Numerology"] },
 ];
 
 export function filterCreatorsByGroup<

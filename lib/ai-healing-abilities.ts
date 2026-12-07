@@ -289,6 +289,26 @@ export function generateHealingResponse(
           "Name your state, industry, and exact dollar need. Then we match real programs only.",
       },
     },
+    "ai-astrology-001": {
+      stressed: {
+        message:
+          "A chart symbol is a story, not an order. We can set the reading down and take one quiet breath.",
+        technique: "Set the chart down",
+        duration: 10,
+        effectiveness: 0.84,
+        followUpSuggestion:
+          "If the fear is still loud, open AI Wellness Coach. If you might be in danger, contact local emergency services.",
+      },
+      overwhelmed: {
+        message:
+          "Too many systems at once. We will use one tradition and leave the others for another day.",
+        technique: "One map only",
+        duration: 15,
+        effectiveness: 0.86,
+        followUpSuggestion:
+          "Name Western, Chinese, Japanese, or numerology. We stay inside that one map.",
+      },
+    },
     // Default healing response for all other AIs
     default: {
       stressed: {

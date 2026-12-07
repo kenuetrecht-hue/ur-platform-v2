@@ -83,6 +83,74 @@ export function extractProjectFacts(message: string): string[] {
   return [...facts].slice(0, 8);
 }
 
+const CHART_MONTHS: Record<string, string> = {
+  january: "01", jan: "01", february: "02", feb: "02", march: "03", mar: "03",
+  april: "04", apr: "04", may: "05", june: "06", jun: "06", july: "07", jul: "07",
+  august: "08", aug: "08", september: "09", sept: "09", sep: "09",
+  october: "10", oct: "10", november: "11", nov: "11", december: "12", dec: "12",
+};
+
+function pad2(value: string): string {
+  return value.padStart(2, "0");
+}
+
+function chartDateFromText(text: string): string | null {
+  const iso = text.match(/\b((?:19|20)\d{2})-(\d{2})-(\d{2})\b/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const slash = text.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-]((?:19|20)\d{2})\b/);
+  if (slash) return `${slash[3]}-${pad2(slash[1])}-${pad2(slash[2])}`;
+  const named = text.match(
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?[,]?\s+((?:19|20)\d{2})\b/i,
+  );
+  if (!named) return null;
+  const month = CHART_MONTHS[named[1].toLowerCase()];
+  if (!month) return null;
+  return `${named[3]}-${month}-${pad2(named[2])}`;
+}
+
+/** Birth facts for Star & Number. Stored only on that member's chart, never shared. */
+export function extractChartFacts(message: string): string[] {
+  const text = message.replace(/\s+/g, " ").trim();
+  if (text.length < 6 || TAKEOVER_LOOKING.test(text)) return [];
+  const facts: string[] = [];
+  const aboutBirth = /\b(born|birth|birthday|dob|date of birth)\b/i.test(text);
+  if (aboutBirth) {
+    const date = chartDateFromText(text);
+    if (date) facts.push(`chart:date:${date}`);
+    const time = text.match(
+      /\b(?:born at|birth time(?: is)?|time of birth(?: is)?)\s+(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)/i,
+    );
+    if (time?.[1]) facts.push(`chart:time:${time[1].replace(/\s+/g, " ").trim().slice(0, 16)}`);
+    const place = text.match(
+      /\b(?:born in|birth ?place(?: is)?|birthplace(?: is)?|place of birth(?: is)?|(?:19|20)\d{2}\s+in)\s+([A-Za-z][A-Za-z .,'-]{1,48})/i,
+    );
+    if (place?.[1]) {
+      const city = place[1].replace(/[.,;:].*$/, "").trim().slice(0, 48);
+      if (city.length >= 2) facts.push(`chart:place:${city}`);
+    }
+  }
+  if (/\b(astrology|horoscope|numerology|chart|reading|tradition|zodiac)\b/i.test(text)) {
+    if (/\b(all (?:of )?them|every tradition|western and chinese|chinese and japanese)\b/i.test(text)) {
+      facts.push("chart:tradition:all");
+    } else if (/\b(chinese|ba ?zi|four pillars)\b/i.test(text)) {
+      facts.push("chart:tradition:chinese");
+    } else if (/\b(japanese|nine[- ]star|kyusei|onmyodo)\b/i.test(text)) {
+      facts.push("chart:tradition:japanese");
+    } else if (/\b(vedic|jyotish)\b/i.test(text)) {
+      facts.push("chart:tradition:vedic");
+    } else if (/\b(western|american|tropical)\b/i.test(text)) {
+      facts.push("chart:tradition:western");
+    }
+  }
+  return facts.slice(0, 4);
+}
+
+export function isDailyReadingRequest(message: string): boolean {
+  return /\b(today'?s|daily|horoscope|numerology|what (?:does|should) (?:today|the day)|day ahead|life path|overall reading|reading for today)\b/i.test(
+    message,
+  );
+}
+
 export function extractLearnerFacts(message: string): string[] {
   const facts = new Set<string>();
   const diets = message.match(DIET_PATTERN) ?? [];
@@ -211,6 +279,54 @@ class AIUserMemoryService {
     profile.preferences.contentPreferences = [...existing].slice(-32);
   }
 
+  getRememberedChartFacts(userId: string, creatorId: string): string[] {
+    const profile = this.getUserProfile(userId, creatorId);
+    if (!profile) return [];
+    return profile.preferences.contentPreferences.filter((item) => item.startsWith("chart:"));
+  }
+
+  rememberChartFactsFromMessage(userId: string, creatorId: string, message: string): void {
+    const profile = this.getUserProfile(userId, creatorId);
+    if (!profile) return;
+    const found = extractChartFacts(message);
+    if (found.length === 0) return;
+    const next = new Map<string, string>();
+    for (const item of profile.preferences.contentPreferences) {
+      if (!item.startsWith("chart:")) continue;
+      const key = item.split(":").slice(0, 2).join(":");
+      next.set(key, item);
+    }
+    let birthChanged = false;
+    for (const fact of found) {
+      const key = fact.split(":").slice(0, 2).join(":");
+      if ((key === "chart:date" || key === "chart:time" || key === "chart:place") && next.get(key) !== fact) {
+        birthChanged = true;
+      }
+      next.set(key, fact);
+    }
+    if (birthChanged) {
+      next.delete("chart:day");
+      next.delete("chart:reading");
+    }
+    const rest = profile.preferences.contentPreferences.filter((item) => !item.startsWith("chart:"));
+    profile.preferences.contentPreferences = [...rest, ...next.values()].slice(-32);
+  }
+
+  rememberDailyReading(userId: string, creatorId: string, day: string, reading: string): void {
+    const profile = this.getUserProfile(userId, creatorId);
+    if (!profile || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+    const text = reading.replace(/\s+/g, " ").trim().slice(0, 700);
+    if (text.length < 40) return;
+    const rest = profile.preferences.contentPreferences.filter(
+      (item) => !item.startsWith("chart:day:") && !item.startsWith("chart:reading:"),
+    );
+    profile.preferences.contentPreferences = [
+      ...rest,
+      `chart:day:${day}`,
+      `chart:reading:${text}`,
+    ].slice(-32);
+  }
+
   rememberLearnerFactsFromMessage(userId: string, creatorId: string, message: string): void {
     const profile = this.getUserProfile(userId, creatorId);
     if (!profile) return;
@@ -257,7 +373,8 @@ class AIUserMemoryService {
         item.startsWith("learn:") ||
         item.startsWith("project:") ||
         item.startsWith("note:") ||
-        item.startsWith("name:"),
+        item.startsWith("name:") ||
+        item.startsWith("chart:"),
     );
   }
 

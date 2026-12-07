@@ -29,7 +29,7 @@ function nameFromEmail(email: string): string {
 const ONE_AGREEMENT_LABEL = `I agree to the Terms of Use, rules, and regulations. ${AGE_OVER_18_CHECKBOX_LABEL}`;
 
 /** Fast join: one password box, then a second box after Submit to verify it. */
-export function FinishAccountAfterIdPass() {
+export function FinishAccountAfterIdPass({ autoFocusEmail = true }: { autoFocusEmail?: boolean }) {
   const colors = useColors();
   const router = useRouter();
   const saved = loadJoinAccountDraft();
@@ -169,7 +169,7 @@ export function FinishAccountAfterIdPass() {
         autoComplete="username"
         textContentType="username"
         autoCorrect={false}
-        autoFocus={!verifying}
+        autoFocus={autoFocusEmail && !verifying}
         nativeID="login-email"
         editable={!busy}
         style={inputStyle}

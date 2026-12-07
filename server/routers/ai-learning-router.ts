@@ -59,9 +59,15 @@ import {
 import {
   createPracticeQuestionSet,
   getLearningProgress,
+  hydrateUserLearningProgress,
+  listStoredLearningProgress,
   recordLessonComplete,
   updateLearningProgress,
 } from "../_core/ai-learning-progress-service";
+import { selfPacedPathFromModules } from "../_core/school-practice";
+import { listMemberMemory, replaceMemberMemoryTag } from "../_core/ai-user-memory-persistence";
+import { addMemberReminder, deleteMemberReminder, listMemberReminders } from "../_core/member-reminder-service";
+import { sanitizeUserText } from "../_core/input-sanitize";
 import { mapServiceErrorToTrpc } from "../_core/service-errors";
 import { recordUserActivity } from "../_core/daily-engagement-service";
 
@@ -86,6 +92,26 @@ const chatHistorySchema = z.array(
   }),
 );
 
+function attachSchoolPath<
+  T extends {
+    modules?: Array<{ title: string; description: string }>;
+    selfPacedPaths?: unknown;
+    tagline?: string;
+  },
+>(body: T) {
+  if (body.selfPacedPaths) return body;
+  const modules = body.modules ?? [];
+  return {
+    ...body,
+    selfPacedPaths: {
+      beginner: selfPacedPathFromModules(modules, "beginner"),
+      intermediate: selfPacedPathFromModules(modules, "intermediate"),
+      advanced: selfPacedPathFromModules(modules, "advanced"),
+    },
+    tagline: body.tagline ?? "Study at your own pace. This is education, not a license.",
+  };
+}
+
 export const aiLearningRouter = router({
   /** Browse curriculum without login */
   getCurriculum: securePublicProcedure("aiLearning")
@@ -96,7 +122,7 @@ export const aiLearningRouter = router({
       if (!def) {
         throw new TRPCError({ code: "NOT_FOUND", message: "AI assistant not found." });
       }
-      return {
+      const curriculum = {
         creatorId: def.id,
         creatorName: def.name,
         category: def.category,
@@ -203,17 +229,19 @@ export const aiLearningRouter = router({
             }
           : {}),
       };
+      return attachSchoolPath(curriculum);
     }),
 
   getProfile: securePublicProcedure("aiLearning")
     .input(z.object({ creatorId: creatorIdSchema }))
-    .query(({ ctx, input }) => {
+    .query(async ({ ctx, input }) => {
       assertCanAccessOwnerAiLearning(input.creatorId, ctx.isPlatformOwner);
       const def = getCreatorAi(input.creatorId);
       if (!def) {
         throw new TRPCError({ code: "NOT_FOUND", message: "AI assistant not found." });
       }
       const userId = resolveLearningUserId(ctx);
+      if (ctx.user?.id != null) await hydrateUserLearningProgress(String(ctx.user.id));
       const progress = getLearningProgress(userId, input.creatorId);
       const modules = getCurriculumForCreator(def);
       return {
@@ -416,5 +444,87 @@ export const aiLearningRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "AI assistant not found." });
       }
       return getCertificationOverview(def);
+    }),
+
+  listStudy: secureProcedure("aiLearning").query(async ({ ctx }) => {
+    const userId = String(ctx.user.id);
+    await hydrateUserLearningProgress(userId);
+    return listStoredLearningProgress(userId).map((row) => {
+      const def = getCreatorAi(row.creatorId);
+      return {
+        creatorId: row.creatorId,
+        creatorName: def?.name ?? row.creatorId,
+        category: def?.category ?? "",
+        level: row.level,
+        topics: row.completedTopics,
+        lessonsCompleted: row.lessonsCompleted,
+        note: "Study progress. This is not a license or a certificate.",
+      };
+    });
+  }),
+
+  listMemory: secureProcedure("aiLearning").query(async ({ ctx }) => {
+    return listMemberMemory(String(ctx.user.id));
+  }),
+
+  correctMemory: secureProcedure("aiLearning")
+    .input(
+      z.object({
+        creatorId: creatorIdSchema,
+        tag: z.string().trim().min(1).max(240),
+        label: z.string().trim().min(1).max(160),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await replaceMemberMemoryTag({
+        userId: String(ctx.user.id),
+        creatorId: input.creatorId,
+        tag: input.tag,
+        nextLabel: sanitizeUserText(input.label, 160),
+      });
+      return { ok: true };
+    }),
+
+  forgetMemory: secureProcedure("aiLearning")
+    .input(
+      z.object({
+        creatorId: creatorIdSchema,
+        tag: z.string().trim().min(1).max(240),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await replaceMemberMemoryTag({
+        userId: String(ctx.user.id),
+        creatorId: input.creatorId,
+        tag: input.tag,
+        nextLabel: null,
+      });
+      return { ok: true };
+    }),
+
+  listReminders: secureProcedure("aiLearning").query(async ({ ctx }) => {
+    return listMemberReminders(String(ctx.user.id));
+  }),
+
+  addReminder: secureProcedure("aiLearning")
+    .input(
+      z.object({
+        note: z.string().trim().min(1).max(400),
+        dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await addMemberReminder(String(ctx.user.id), sanitizeUserText(input.note, 400), input.dueOn);
+      } catch (error) {
+        throw mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  deleteReminder: secureProcedure("aiLearning")
+    .input(z.object({ id: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      await deleteMemberReminder(String(ctx.user.id), input.id);
+      return { ok: true };
     }),
 });
