@@ -52,7 +52,7 @@ import { assertAndConsumeAiUsage } from "../_core/ai-usage-meter";
 import { MIC_TRANSCRIBE_MESSAGE_UNITS } from "../../lib/usage-caps-catalog";
 import { notifyAiChatThreadUpdated } from "../_core/ai-chat-realtime-ws";
 import { appendConversationEndNotice } from "../_core/conversation-end-notice";
-import { assertMemberCanPublish, assertNoNudity } from "./member-safety-router";
+import { assertMemberCanPublish, refuseNudityContent, requestUserAgent } from "./member-safety-router";
 import { assertUserCanUseAi } from "../_core/ai-guardrails";
 import { assertNoAiTakeoverInMessage } from "../_core/ai-control";
 import { assertAndConsumeCredit } from "../_core/usage-credits-service";
@@ -273,10 +273,16 @@ export const aiCreatorChatRouter = router({
     .mutation(async ({ input, ctx }) => {
       const userId = ctx.user.id;
       assertMemberCanPublish(String(userId));
-      assertNoNudity([
-        input.message,
-        ...(input.attachments ?? []).map((file) => file.fileName),
-      ]);
+      await refuseNudityContent({
+        parts: [input.message, ...(input.attachments ?? []).map((file) => file.fileName)],
+        channel: "ai_chat",
+        senderUserId: String(userId),
+        senderEmail: ctx.user.email ?? null,
+        senderName: ctx.user.name ?? null,
+        senderIp: ctx.ip,
+        userAgent: requestUserAgent(ctx.req.headers),
+        senderIsOwner: ctx.isPlatformOwner,
+      });
       assertCanAccessOwnerOpsClientAi({
         creatorId: input.creatorId,
         isPlatformOwner: ctx.isPlatformOwner,

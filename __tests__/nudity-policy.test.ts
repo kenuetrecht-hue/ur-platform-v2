@@ -4,9 +4,14 @@ import {
   _resetMemberSafetyForTests,
   fileMemberSafetyReport,
   isMemberHeld,
+  listSafetyInterceptsForTests,
   listSafetyReportsForTests,
 } from "../server/_core/member-safety-report";
-import { assertMemberCanPublish, assertNoNudity } from "../server/routers/member-safety-router";
+import {
+  assertMemberCanPublish,
+  assertNoNudity,
+  refuseNudityContent,
+} from "../server/routers/member-safety-router";
 import { TRPCError } from "@trpc/server";
 
 describe("no nudity", () => {
@@ -92,5 +97,100 @@ describe("no nudity", () => {
     });
     expect(saved.held).toBe(false);
     expect(saved.message).toMatch(/account email/i);
+  });
+
+  it("records the sender and the recipient when a direct message is blocked", async () => {
+    let delivered = false;
+    await expect(
+      (async () => {
+        await refuseNudityContent({
+          parts: ["sending nudes tonight"],
+          channel: "direct_message",
+          senderUserId: "9",
+          senderEmail: "sender@example.com",
+          senderName: "Sender",
+          senderIp: "203.0.113.10",
+          userAgent: "UR test",
+          senderIsOwner: false,
+          receiverUserId: "55",
+          lookupReceiver: async () => ({ id: "55", email: "recv@example.com", name: "Recv" }),
+        });
+        delivered = true;
+      })(),
+    ).rejects.toBeInstanceOf(TRPCError);
+    expect(delivered).toBe(false);
+    const rows = listSafetyInterceptsForTests();
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    expect(row?.senderUserId).toBe("9");
+    expect(row?.senderEmail).toBe("sender@example.com");
+    expect(row?.senderName).toBe("Sender");
+    expect(row?.senderIp).toBe("203.0.113.10");
+    expect(row?.userAgent).toBe("UR test");
+    expect(row?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(row?.receiverUserId).toBe("55");
+    expect(row?.receiverEmail).toBe("recv@example.com");
+    expect(row?.channel).toBe("direct_message");
+    expect(row?.reason).toBe("nudity");
+    expect(row?.senderHeld).toBe(true);
+    expect(isMemberHeld("9")).toBe(true);
+    expect(isMemberHeld("55")).toBe(false);
+    expect(JSON.stringify(row)).not.toMatch(/nudes/);
+    expect(row).not.toHaveProperty("image");
+  });
+
+  it("records a public post with no single receiver", async () => {
+    await expect(
+      refuseNudityContent({
+        parts: ["topless photo"],
+        channel: "post",
+        senderUserId: "3",
+        senderEmail: "poster@example.com",
+        senderName: "Poster",
+        senderIp: "203.0.113.20",
+        userAgent: "UR test",
+        senderIsOwner: false,
+      }),
+    ).rejects.toBeInstanceOf(TRPCError);
+    const row = listSafetyInterceptsForTests()[0];
+    expect(row?.senderUserId).toBe("3");
+    expect(row?.senderEmail).toBe("poster@example.com");
+    expect(row?.audience).toBe("no single receiver");
+    expect(row?.receiverUserId).toBeNull();
+    expect(row?.receiverEmail).toBeNull();
+    expect(row?.channel).toBe("post");
+  });
+
+  it("does not store a picture when the site catches child harm", async () => {
+    const picture = "https://evil.example/illegal-picture.jpg";
+    let caught: unknown;
+    try {
+      await refuseNudityContent({
+        parts: [`child sexual abuse ${picture}`],
+        channel: "direct_message",
+        senderUserId: "8",
+        senderEmail: "sender@example.com",
+        senderName: "Sender",
+        senderIp: "198.51.100.9",
+        userAgent: "UR test",
+        senderIsOwner: false,
+        receiverUserId: "4",
+        lookupReceiver: async () => ({ id: "4", email: "other@example.com", name: "Other" }),
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TRPCError);
+    expect((caught as TRPCError).message).toMatch(/report\.cybertip\.org/i);
+    expect((caught as TRPCError).message).toMatch(/Do not send the picture/i);
+    const row = listSafetyInterceptsForTests()[0];
+    expect(row?.reason).toBe("child");
+    expect(row?.senderUserId).toBe("8");
+    expect(row?.receiverUserId).toBe("4");
+    const saved = JSON.stringify(row);
+    expect(saved).not.toContain(picture);
+    expect(saved).not.toContain("illegal-picture");
+    expect(row).not.toHaveProperty("image");
+    expect(row).not.toHaveProperty("note");
   });
 });

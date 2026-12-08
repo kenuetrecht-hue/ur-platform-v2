@@ -9,7 +9,8 @@ import {
   translateForMember,
 } from "../_core/world-monitor-service";
 import { requireWorldAccess } from "./conduct-router";
-import { assertMemberCanPublish, assertNoNudity } from "./member-safety-router";
+import { assertMemberCanPublish, refuseNudityContent, requestUserAgent } from "./member-safety-router";
+import { getUserByEmail, getUserById } from "../db";
 import { isOwnerEmail } from "../_core/owner-auth";
 import {
   acceptFriendRequest,
@@ -270,7 +271,24 @@ export const socialRouter = router({
     .mutation(async ({ ctx, input }) => {
       requireWorldAccess(ctx);
       assertMemberCanPublish(String(ctx.user.id));
-      assertNoNudity([input.body]);
+      await refuseNudityContent({
+        parts: [input.body],
+        channel: "direct_message",
+        senderUserId: String(ctx.user.id),
+        senderEmail: ctx.user.email ?? null,
+        senderName: ctx.user.name ?? null,
+        senderIp: ctx.ip,
+        userAgent: requestUserAgent(ctx.req.headers),
+        senderIsOwner: ctx.isPlatformOwner,
+        receiverUserId: input.recipientUserId,
+        lookupReceiver: async () => {
+          const id = Number(input.recipientUserId);
+          if (!Number.isInteger(id) || id < 1) return undefined;
+          const user = await getUserById(id);
+          if (!user) return undefined;
+          return { id: String(user.id), email: user.email, name: user.name };
+        },
+      });
       const { flag } = await recordAndMonitorCommunication({
         channel: "direct_message",
         userId: String(ctx.user.id),
@@ -331,7 +349,22 @@ export const socialRouter = router({
       requireWorldAccess(ctx);
       const userId = socialUser(ctx);
       assertMemberCanPublish(userId);
-      assertNoNudity([input.subject, input.body, input.imageUrl, input.videoUrl]);
+      await refuseNudityContent({
+        parts: [input.subject, input.body, input.imageUrl, input.videoUrl],
+        channel: "mail",
+        senderUserId: userId,
+        senderEmail: ctx.user.email ?? null,
+        senderName: ctx.user.name ?? null,
+        senderIp: ctx.ip,
+        userAgent: requestUserAgent(ctx.req.headers),
+        senderIsOwner: ctx.isPlatformOwner,
+        receiverEmail: input.toEmail,
+        lookupReceiver: async () => {
+          const user = await getUserByEmail(input.toEmail);
+          if (!user) return undefined;
+          return { id: String(user.id), email: user.email, name: user.name };
+        },
+      });
       const { flag } = await recordAndMonitorCommunication({
         channel: "direct_message",
         userId,
@@ -1020,7 +1053,16 @@ export const socialRouter = router({
       requireWorldAccess(ctx);
       const userId = socialUser(ctx);
       assertMemberCanPublish(userId);
-      assertNoNudity([input.body, input.imageUrl, input.videoUrl, input.linkUrl]);
+      await refuseNudityContent({
+        parts: [input.body, input.imageUrl, input.videoUrl, input.linkUrl],
+        channel: "post",
+        senderUserId: userId,
+        senderEmail: ctx.user.email ?? null,
+        senderName: ctx.user.name ?? null,
+        senderIp: ctx.ip,
+        userAgent: requestUserAgent(ctx.req.headers),
+        senderIsOwner: ctx.isPlatformOwner,
+      });
       const { flag } = await recordAndMonitorCommunication({
         channel: "social_post",
         userId,
