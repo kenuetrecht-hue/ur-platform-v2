@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, securePublicProcedure } from "../_core/trpc";
+import { ownerProcedure, router, securePublicProcedure } from "../_core/trpc";
 import { getUserByEmail } from "../db";
 import {
   fileMemberSafetyReport,
   isMemberHeld,
+  listTurnoverLedgerForOwner,
   recordSafetyIntercept,
   type SafetyChannel,
 } from "../_core/member-safety-report";
@@ -96,6 +97,7 @@ export const memberSafetyRouter = router({
         page: input.page ?? "",
         reporterUserId: ctx.user ? String(ctx.user.id) : null,
         reporterEmail: ctx.user?.email ?? null,
+        reporterName: ctx.user?.name ?? null,
         reporterIp: ctx.ip,
         userAgent,
         lookupEmail: async (email) => {
@@ -105,4 +107,6 @@ export const memberSafetyRouter = router({
         },
       });
     }),
+
+  turnoverLedger: ownerProcedure.query(() => listTurnoverLedgerForOwner()),
 });

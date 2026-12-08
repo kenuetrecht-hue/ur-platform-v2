@@ -6,6 +6,8 @@ import {
   isMemberHeld,
   listSafetyInterceptsForTests,
   listSafetyReportsForTests,
+  listTurnoverLedgerForOwner,
+  NUDITY_TURNOVER_AUTHORITY,
 } from "../server/_core/member-safety-report";
 import {
   assertMemberCanPublish,
@@ -81,6 +83,14 @@ describe("no nudity", () => {
     expect(saved.message).toMatch(/Do not send the picture/i);
     expect(saved).not.toHaveProperty("note");
     expect(isMemberHeld("7")).toBe(true);
+    const ledger = listTurnoverLedgerForOwner();
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]?.authority).toMatch(/National Center for Missing & Exploited Children/);
+    expect(ledger[0]?.contentType).toBe("Child sexual exploitation");
+    expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(ledger[0]?.senderEmail).toBe("bad@example.com");
+    expect(ledger[0]).not.toHaveProperty("image");
+    expect(JSON.stringify(ledger[0])).not.toMatch(/picture|note|body/i);
   });
 
   it("saves a report when the account cannot be found", async () => {
@@ -137,6 +147,17 @@ describe("no nudity", () => {
     expect(isMemberHeld("55")).toBe(false);
     expect(JSON.stringify(row)).not.toMatch(/nudes/);
     expect(row).not.toHaveProperty("image");
+    const ledger = listTurnoverLedgerForOwner();
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]?.senderEmail).toBe("sender@example.com");
+    expect(ledger[0]?.receiverEmail).toBe("recv@example.com");
+    expect(ledger[0]?.senderName).toBe("Sender");
+    expect(ledger[0]?.receiverName).toBe("Recv");
+    expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(ledger[0]?.authority).toBe(NUDITY_TURNOVER_AUTHORITY);
+    expect(ledger[0]?.contentType).toBe("Nudity");
+    expect(ledger[0]).not.toHaveProperty("image");
+    expect(JSON.stringify(ledger[0])).not.toMatch(/nudes/);
   });
 
   it("records a public post with no single receiver", async () => {
@@ -159,6 +180,13 @@ describe("no nudity", () => {
     expect(row?.receiverUserId).toBeNull();
     expect(row?.receiverEmail).toBeNull();
     expect(row?.channel).toBe("post");
+    const ledger = listTurnoverLedgerForOwner();
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]?.senderEmail).toBe("poster@example.com");
+    expect(ledger[0]?.receiverName).toBe("");
+    expect(ledger[0]?.receiverEmail).toBe("");
+    expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(ledger[0]).not.toHaveProperty("image");
   });
 
   it("does not store a picture when the site catches child harm", async () => {
@@ -192,5 +220,10 @@ describe("no nudity", () => {
     expect(saved).not.toContain("illegal-picture");
     expect(row).not.toHaveProperty("image");
     expect(row).not.toHaveProperty("note");
+    const ledger = listTurnoverLedgerForOwner()[0];
+    expect(ledger?.authority).toMatch(/National Center for Missing & Exploited Children/);
+    expect(ledger?.contentType).toBe("Child sexual exploitation");
+    expect(JSON.stringify(ledger)).not.toContain(picture);
+    expect(ledger).not.toHaveProperty("image");
   });
 });

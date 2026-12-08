@@ -50,8 +50,24 @@ export type SafetyIntercept = {
   createdAt: string;
 };
 
+/** The only record the owner reads later. No message and no picture. */
+export type TurnoverLedgerRow = {
+  senderName: string;
+  senderEmail: string;
+  receiverName: string;
+  receiverEmail: string;
+  turnedOverAt: string;
+  authority: string;
+  contentType: "Nudity" | "Child sexual exploitation";
+};
+
+export const CHILD_TURNOVER_AUTHORITY =
+  "National Center for Missing & Exploited Children CyberTipline";
+export const NUDITY_TURNOVER_AUTHORITY = "law enforcement via the saved UR safety record";
+
 const reports: SafetyReport[] = [];
 const intercepts: SafetyIntercept[] = [];
+const turnoverLedger: TurnoverLedgerRow[] = [];
 const heldUserIds = new Set<string>();
 
 function skipPersistence(): boolean {
@@ -61,6 +77,7 @@ function skipPersistence(): boolean {
 export function _resetMemberSafetyForTests(): void {
   reports.length = 0;
   intercepts.length = 0;
+  turnoverLedger.length = 0;
   heldUserIds.clear();
 }
 
@@ -127,6 +144,27 @@ export async function ensureSafetyTables(): Promise<void> {
     )
   `);
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberSafetyTurnover (
+      id varchar(36) NOT NULL,
+      senderName varchar(200) NOT NULL,
+      senderEmail varchar(320) NOT NULL,
+      receiverName varchar(200) NOT NULL,
+      receiverEmail varchar(320) NOT NULL,
+      turnedOverAt varchar(40) NOT NULL,
+      authority varchar(160) NOT NULL,
+      contentType varchar(40) NOT NULL,
+      status varchar(16) NOT NULL,
+      PRIMARY KEY (id)
+    )
+  `);
+  try {
+    await db.execute(sql.raw(
+      "ALTER TABLE memberSafetyTurnover ADD COLUMN contentType varchar(40) NOT NULL DEFAULT 'Nudity'",
+    ));
+  } catch {
+    /* The column is already there. */
+  }
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS memberSafetyHolds (
       userId varchar(64) NOT NULL,
       reason varchar(16) NOT NULL,
@@ -153,6 +191,57 @@ function clip(value: string | null | undefined, max: number): string {
   return sanitizeUserText(value ?? "", max);
 }
 
+async function queueTurnover(input: {
+  reason: "nudity" | "child";
+  senderName: string | null;
+  senderEmail: string | null;
+  receiverName: string | null;
+  receiverEmail: string | null;
+}): Promise<void> {
+  const row: TurnoverLedgerRow = {
+    senderName: clip(input.senderName, 200),
+    senderEmail: clip(input.senderEmail, 320).toLowerCase(),
+    receiverName: clip(input.receiverName, 200),
+    receiverEmail: clip(input.receiverEmail, 320).toLowerCase(),
+    turnedOverAt: new Date().toISOString(),
+    authority: input.reason === "child" ? CHILD_TURNOVER_AUTHORITY : NUDITY_TURNOVER_AUTHORITY,
+    contentType: input.reason === "child" ? "Child sexual exploitation" : "Nudity",
+  };
+  turnoverLedger.push(row);
+  if (skipPersistence()) return;
+  const db = await getDb();
+  if (!db) return;
+  await ensureSafetyTables();
+  await db.execute(sql`
+    INSERT INTO memberSafetyTurnover (
+      id, senderName, senderEmail, receiverName, receiverEmail, turnedOverAt, authority, contentType, status
+    )
+    VALUES (
+      ${randomUUID()},
+      ${row.senderName},
+      ${row.senderEmail},
+      ${row.receiverName},
+      ${row.receiverEmail},
+      ${row.turnedOverAt},
+      ${row.authority},
+      ${row.contentType},
+      ${"queued"}
+    )
+  `);
+}
+
+export function listTurnoverLedgerForOwner(): TurnoverLedgerRow[] {
+  return turnoverLedger.map((row) => ({
+    senderName: row.senderName,
+    senderEmail: row.senderEmail,
+    receiverName: row.receiverName,
+    receiverEmail: row.receiverEmail,
+    turnedOverAt: row.turnedOverAt,
+    authority: row.authority,
+    contentType: row.contentType,
+  }));
+}
+
 export async function fileMemberSafetyReport(params: {
   reason: SafetyReason;
   who: string;
@@ -160,6 +249,7 @@ export async function fileMemberSafetyReport(params: {
   page: string;
   reporterUserId: string | null;
   reporterEmail: string | null;
+  reporterName?: string | null;
   reporterIp: string;
   userAgent: string;
   lookupEmail?: (
@@ -235,6 +325,18 @@ export async function fileMemberSafetyReport(params: {
         )
       `);
     }
+  }
+
+  if (params.reason === "nudity" || params.reason === "child") {
+    const senderEmail = accusedEmail || email || "";
+    const senderName = accusedName || (email ? "" : who);
+    await queueTurnover({
+      reason: params.reason,
+      senderName,
+      senderEmail,
+      receiverName: params.reporterName ?? "",
+      receiverEmail: reporterEmail ?? "",
+    });
   }
 
   if (params.reason === "child") {
@@ -333,6 +435,13 @@ export async function recordSafetyIntercept(params: {
     createdAt: new Date().toISOString(),
   };
   intercepts.push(row);
+  await queueTurnover({
+    reason: params.reason,
+    senderName: row.senderName,
+    senderEmail: row.senderEmail,
+    receiverName: row.receiverName,
+    receiverEmail: row.receiverEmail,
+  });
 
   if (!skipPersistence()) {
     const db = await getDb();
