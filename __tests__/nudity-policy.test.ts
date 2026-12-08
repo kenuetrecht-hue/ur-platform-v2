@@ -87,7 +87,6 @@ describe("no nudity", () => {
     const ledger = listTurnoverLedgerForOwner();
     expect(ledger).toHaveLength(1);
     expect(ledger[0]?.authority).toMatch(/National Center for Missing & Exploited Children/);
-    expect(ledger[0]?.status).toBe("queued");
     expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(ledger[0]).not.toHaveProperty("contentType");
     expect(JSON.stringify(ledger[0])).not.toMatch(/Nudity|Child sexual exploitation/);
@@ -158,8 +157,8 @@ describe("no nudity", () => {
     expect(ledger[0]?.receiverName).toBe("Recv");
     expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(ledger[0]?.authority).toBe(NUDITY_TURNOVER_AUTHORITY);
-    expect(ledger[0]?.status).toBe("queued");
     expect(ledger[0]).not.toHaveProperty("contentType");
+    expect(ledger[0]).not.toHaveProperty("status");
     expect(ledger[0]).not.toHaveProperty("image");
     expect(JSON.stringify(ledger[0])).not.toMatch(/Nudity|nudes/);
     expect(listSealedCiphertextForTests()).toHaveLength(0);

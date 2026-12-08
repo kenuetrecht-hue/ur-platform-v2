@@ -58,7 +58,6 @@ export type TurnoverLedgerRow = {
   receiverEmail: string;
   turnedOverAt: string;
   authority: string;
-  status: "queued" | "delivered" | "failed";
 };
 
 export const CHILD_TURNOVER_AUTHORITY =
@@ -249,7 +248,7 @@ async function queueTurnover(input: {
   const authority = input.reason === "child" ? CHILD_TURNOVER_AUTHORITY : NUDITY_TURNOVER_AUTHORITY;
   const channel = clip(input.channel, 32);
   const page = clip(input.page, 200);
-  let status: TurnoverLedgerRow["status"] = "queued";
+  let status: "queued" | "delivered" | "failed" = "queued";
   const key = readSealKey();
   let ciphertext: string | null = null;
   if (key) {
@@ -273,7 +272,6 @@ async function queueTurnover(input: {
     receiverEmail,
     turnedOverAt,
     authority,
-    status,
   };
   turnoverLedger.push(row);
   if (skipPersistence()) return;
@@ -292,7 +290,7 @@ async function queueTurnover(input: {
       ${row.receiverEmail},
       ${row.turnedOverAt},
       ${row.authority},
-      ${row.status}
+      ${status}
     )
   `);
   if (ciphertext) {
@@ -311,7 +309,6 @@ export function listTurnoverLedgerForOwner(): TurnoverLedgerRow[] {
     receiverEmail: row.receiverEmail,
     turnedOverAt: row.turnedOverAt,
     authority: row.authority,
-    status: row.status,
   }));
 }
 
