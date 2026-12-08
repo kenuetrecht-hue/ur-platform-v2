@@ -3,7 +3,7 @@
  * Nudity and child-safety reports hold the named account so they cannot keep posting.
  */
 
-import { randomUUID } from "crypto";
+import { createCipheriv, randomBytes, randomUUID } from "crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { isOwnerEmail } from "./owner-auth";
@@ -50,7 +50,7 @@ export type SafetyIntercept = {
   createdAt: string;
 };
 
-/** The only record the owner reads later. No message and no picture. */
+/** The only record the owner or staff can read. No content label, message, or picture. */
 export type TurnoverLedgerRow = {
   senderName: string;
   senderEmail: string;
@@ -58,7 +58,7 @@ export type TurnoverLedgerRow = {
   receiverEmail: string;
   turnedOverAt: string;
   authority: string;
-  contentType: "Nudity" | "Child sexual exploitation";
+  status: "queued" | "delivered" | "failed";
 };
 
 export const CHILD_TURNOVER_AUTHORITY =
@@ -68,6 +68,7 @@ export const NUDITY_TURNOVER_AUTHORITY = "law enforcement via the saved UR safet
 const reports: SafetyReport[] = [];
 const intercepts: SafetyIntercept[] = [];
 const turnoverLedger: TurnoverLedgerRow[] = [];
+const sealedPayloads: string[] = [];
 const heldUserIds = new Set<string>();
 
 function skipPersistence(): boolean {
@@ -78,6 +79,7 @@ export function _resetMemberSafetyForTests(): void {
   reports.length = 0;
   intercepts.length = 0;
   turnoverLedger.length = 0;
+  sealedPayloads.length = 0;
   heldUserIds.clear();
 }
 
@@ -152,18 +154,18 @@ export async function ensureSafetyTables(): Promise<void> {
       receiverEmail varchar(320) NOT NULL,
       turnedOverAt varchar(40) NOT NULL,
       authority varchar(160) NOT NULL,
-      contentType varchar(40) NOT NULL,
       status varchar(16) NOT NULL,
       PRIMARY KEY (id)
     )
   `);
-  try {
-    await db.execute(sql.raw(
-      "ALTER TABLE memberSafetyTurnover ADD COLUMN contentType varchar(40) NOT NULL DEFAULT 'Nudity'",
-    ));
-  } catch {
-    /* The column is already there. */
-  }
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberSafetySeals (
+      id varchar(36) NOT NULL,
+      ciphertext text NOT NULL,
+      createdAt varchar(40) NOT NULL,
+      PRIMARY KEY (id)
+    )
+  `);
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS memberSafetyHolds (
       userId varchar(64) NOT NULL,
@@ -191,21 +193,87 @@ function clip(value: string | null | undefined, max: number): string {
   return sanitizeUserText(value ?? "", max);
 }
 
+function readSealKey(): Buffer | null {
+  const raw = process.env.SAFETY_SEAL_KEY?.trim() ?? "";
+  if (!raw) return null;
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
+  const decoded = Buffer.from(raw, "base64");
+  return decoded.length === 32 ? decoded : null;
+}
+
+/** Ciphertext only. There is no function that opens this. */
+function sealForAuthority(plain: Record<string, string>, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(plain), "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, encrypted]).toString("hex");
+}
+
+async function submitSealedPayload(ciphertext: string): Promise<"delivered" | "failed"> {
+  const url = process.env.NCMEC_ESP_REPORT_URL?.trim() ?? "";
+  const apiKey = process.env.NCMEC_ESP_API_KEY?.trim() ?? "";
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/octet-stream",
+      },
+      body: ciphertext,
+      signal: AbortSignal.timeout(8000),
+    });
+    return response.ok ? "delivered" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
 async function queueTurnover(input: {
   reason: "nudity" | "child";
   senderName: string | null;
   senderEmail: string | null;
   receiverName: string | null;
   receiverEmail: string | null;
+  channel: string;
+  page: string;
 }): Promise<void> {
+  const turnedOverAt = new Date().toISOString();
+  const senderName = clip(input.senderName, 200);
+  const senderEmail = clip(input.senderEmail, 320).toLowerCase();
+  const receiverName = clip(input.receiverName, 200);
+  const receiverEmail = clip(input.receiverEmail, 320).toLowerCase();
+  const authority = input.reason === "child" ? CHILD_TURNOVER_AUTHORITY : NUDITY_TURNOVER_AUTHORITY;
+  const channel = clip(input.channel, 32);
+  const page = clip(input.page, 200);
+  let status: TurnoverLedgerRow["status"] = "queued";
+  const key = readSealKey();
+  let ciphertext: string | null = null;
+  if (key) {
+    const contentType = input.reason === "child" ? "Child sexual exploitation" : "Nudity";
+    ciphertext = sealForAuthority(
+      { contentType, senderName, senderEmail, receiverName, receiverEmail, turnedOverAt, channel, page },
+      key,
+    );
+    sealedPayloads.push(ciphertext);
+    const ncmecReady = Boolean(
+      process.env.NCMEC_ESP_REPORT_URL?.trim() && process.env.NCMEC_ESP_API_KEY?.trim(),
+    );
+    if (ncmecReady && !skipPersistence()) {
+      status = await submitSealedPayload(ciphertext);
+    }
+  }
   const row: TurnoverLedgerRow = {
-    senderName: clip(input.senderName, 200),
-    senderEmail: clip(input.senderEmail, 320).toLowerCase(),
-    receiverName: clip(input.receiverName, 200),
-    receiverEmail: clip(input.receiverEmail, 320).toLowerCase(),
-    turnedOverAt: new Date().toISOString(),
-    authority: input.reason === "child" ? CHILD_TURNOVER_AUTHORITY : NUDITY_TURNOVER_AUTHORITY,
-    contentType: input.reason === "child" ? "Child sexual exploitation" : "Nudity",
+    senderName,
+    senderEmail,
+    receiverName,
+    receiverEmail,
+    turnedOverAt,
+    authority,
+    status,
   };
   turnoverLedger.push(row);
   if (skipPersistence()) return;
@@ -214,7 +282,7 @@ async function queueTurnover(input: {
   await ensureSafetyTables();
   await db.execute(sql`
     INSERT INTO memberSafetyTurnover (
-      id, senderName, senderEmail, receiverName, receiverEmail, turnedOverAt, authority, contentType, status
+      id, senderName, senderEmail, receiverName, receiverEmail, turnedOverAt, authority, status
     )
     VALUES (
       ${randomUUID()},
@@ -224,10 +292,15 @@ async function queueTurnover(input: {
       ${row.receiverEmail},
       ${row.turnedOverAt},
       ${row.authority},
-      ${row.contentType},
-      ${"queued"}
+      ${row.status}
     )
   `);
+  if (ciphertext) {
+    await db.execute(sql`
+      INSERT INTO memberSafetySeals (id, ciphertext, createdAt)
+      VALUES (${randomUUID()}, ${ciphertext}, ${row.turnedOverAt})
+    `);
+  }
 }
 
 export function listTurnoverLedgerForOwner(): TurnoverLedgerRow[] {
@@ -238,8 +311,13 @@ export function listTurnoverLedgerForOwner(): TurnoverLedgerRow[] {
     receiverEmail: row.receiverEmail,
     turnedOverAt: row.turnedOverAt,
     authority: row.authority,
-    contentType: row.contentType,
+    status: row.status,
   }));
+}
+
+/** Test-only view of the sealed bytes. This does not open them. */
+export function listSealedCiphertextForTests(): string[] {
+  return [...sealedPayloads];
 }
 
 export async function fileMemberSafetyReport(params: {
@@ -336,6 +414,8 @@ export async function fileMemberSafetyReport(params: {
       senderEmail,
       receiverName: params.reporterName ?? "",
       receiverEmail: reporterEmail ?? "",
+      channel: "report",
+      page,
     });
   }
 
@@ -441,6 +521,8 @@ export async function recordSafetyIntercept(params: {
     senderEmail: row.senderEmail,
     receiverName: row.receiverName,
     receiverEmail: row.receiverEmail,
+    channel: row.channel,
+    page: row.page,
   });
 
   if (!skipPersistence()) {

@@ -6,6 +6,7 @@ import {
   isMemberHeld,
   listSafetyInterceptsForTests,
   listSafetyReportsForTests,
+  listSealedCiphertextForTests,
   listTurnoverLedgerForOwner,
   NUDITY_TURNOVER_AUTHORITY,
 } from "../server/_core/member-safety-report";
@@ -86,8 +87,10 @@ describe("no nudity", () => {
     const ledger = listTurnoverLedgerForOwner();
     expect(ledger).toHaveLength(1);
     expect(ledger[0]?.authority).toMatch(/National Center for Missing & Exploited Children/);
-    expect(ledger[0]?.contentType).toBe("Child sexual exploitation");
+    expect(ledger[0]?.status).toBe("queued");
     expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(ledger[0]).not.toHaveProperty("contentType");
+    expect(JSON.stringify(ledger[0])).not.toMatch(/Nudity|Child sexual exploitation/);
     expect(ledger[0]?.senderEmail).toBe("bad@example.com");
     expect(ledger[0]).not.toHaveProperty("image");
     expect(JSON.stringify(ledger[0])).not.toMatch(/picture|note|body/i);
@@ -155,9 +158,11 @@ describe("no nudity", () => {
     expect(ledger[0]?.receiverName).toBe("Recv");
     expect(ledger[0]?.turnedOverAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(ledger[0]?.authority).toBe(NUDITY_TURNOVER_AUTHORITY);
-    expect(ledger[0]?.contentType).toBe("Nudity");
+    expect(ledger[0]?.status).toBe("queued");
+    expect(ledger[0]).not.toHaveProperty("contentType");
     expect(ledger[0]).not.toHaveProperty("image");
-    expect(JSON.stringify(ledger[0])).not.toMatch(/nudes/);
+    expect(JSON.stringify(ledger[0])).not.toMatch(/Nudity|nudes/);
+    expect(listSealedCiphertextForTests()).toHaveLength(0);
   });
 
   it("records a public post with no single receiver", async () => {
@@ -222,8 +227,38 @@ describe("no nudity", () => {
     expect(row).not.toHaveProperty("note");
     const ledger = listTurnoverLedgerForOwner()[0];
     expect(ledger?.authority).toMatch(/National Center for Missing & Exploited Children/);
-    expect(ledger?.contentType).toBe("Child sexual exploitation");
+    expect(ledger).not.toHaveProperty("contentType");
     expect(JSON.stringify(ledger)).not.toContain(picture);
+    expect(JSON.stringify(ledger)).not.toMatch(/Child sexual exploitation/);
     expect(ledger).not.toHaveProperty("image");
+  });
+
+  it("seals the content label so the owner ledger cannot show it", async () => {
+    const previous = process.env.SAFETY_SEAL_KEY;
+    process.env.SAFETY_SEAL_KEY = "ab".repeat(32);
+    try {
+      await expect(
+        refuseNudityContent({
+          parts: ["sending nudes tonight"],
+          channel: "direct_message",
+          senderUserId: "9",
+          senderEmail: "sender@example.com",
+          senderName: "Sender",
+          senderIp: "203.0.113.10",
+          userAgent: "UR test",
+          senderIsOwner: false,
+          receiverUserId: "55",
+          lookupReceiver: async () => ({ id: "55", email: "recv@example.com", name: "Recv" }),
+        }),
+      ).rejects.toBeInstanceOf(TRPCError);
+      const owner = listTurnoverLedgerForOwner()[0];
+      expect(JSON.stringify(owner)).not.toMatch(/Nudity|nudes/);
+      const sealed = listSealedCiphertextForTests();
+      expect(sealed).toHaveLength(1);
+      expect(sealed[0]).not.toMatch(/Nudity|nudes|Child sexual exploitation/);
+    } finally {
+      if (previous === undefined) delete process.env.SAFETY_SEAL_KEY;
+      else process.env.SAFETY_SEAL_KEY = previous;
+    }
   });
 });

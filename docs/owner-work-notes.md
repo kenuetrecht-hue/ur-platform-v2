@@ -221,4 +221,6 @@ The ten abilities from this check are now in the local code. They are not on the
 
 Leave out for now: a member's email or Drive, and letting an AI operate their computer.
 
+When a safety report is queued for the authorities, set SAFETY_SEAL_KEY, NCMEC_ESP_REPORT_URL, and NCMEC_ESP_API_KEY on the website service later. Names only. The owner list never includes the content label, and nothing in the product opens the sealed file.
+
 Compared with OpenAI’s ChatGPT capabilities page, Claude and Gemini product docs, and course platforms Circle, Podia, FreshLearn, and Skool. A project is the sandbox folder named for that build (My website, My app, My game, My chain, My logo, My software). Practice questions are the quiz. The study line on Profile is not a license.
