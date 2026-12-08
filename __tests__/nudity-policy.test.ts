@@ -35,13 +35,29 @@ describe("no nudity", () => {
       note: "A bare photo in messages",
       page: "/social",
       reporterUserId: "9",
-      lookupEmail: async () => ({ id: 42, email: "member@example.com" }),
+      reporterEmail: "reporter@example.com",
+      reporterIp: "203.0.113.10",
+      userAgent: "UR test",
+      lookupEmail: async () => ({ id: 42, email: "member@example.com", name: "Member" }),
     });
     expect(saved.held).toBe(true);
     expect(saved.message).toMatch(/stopped that account/i);
+    expect(saved).not.toHaveProperty("reporterIp");
     expect(isMemberHeld("42")).toBe(true);
     expect(() => assertMemberCanPublish("42")).toThrow(/stopped/i);
-    expect(listSafetyReportsForTests()).toHaveLength(1);
+    const stored = listSafetyReportsForTests()[0];
+    expect(stored?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(stored?.page).toBe("/social");
+    expect(stored?.reporterUserId).toBe("9");
+    expect(stored?.reporterEmail).toBe("reporter@example.com");
+    expect(stored?.reporterIp).toBe("203.0.113.10");
+    expect(stored?.userAgent).toBe("UR test");
+    expect(stored?.who).toBe("member@example.com");
+    expect(stored?.heldUserId).toBe("42");
+    expect(stored?.accusedEmail).toBe("member@example.com");
+    expect(stored?.accusedName).toBe("Member");
+    expect(stored?.held).toBe(true);
+    expect(stored?.note).toMatch(/bare photo/);
   });
 
   it("does not ask for a picture when a child is involved", async () => {
@@ -51,10 +67,14 @@ describe("no nudity", () => {
       note: "I will not describe the file",
       page: "/welcome",
       reporterUserId: null,
-      lookupEmail: async () => ({ id: 7, email: "bad@example.com" }),
+      reporterEmail: null,
+      reporterIp: "198.51.100.4",
+      userAgent: "UR test",
+      lookupEmail: async () => ({ id: 7, email: "bad@example.com", name: null }),
     });
     expect(saved.message).toMatch(/report\.cybertip\.org/i);
     expect(saved.message).toMatch(/Do not send the picture/i);
+    expect(saved).not.toHaveProperty("note");
     expect(isMemberHeld("7")).toBe(true);
   });
 
@@ -65,6 +85,9 @@ describe("no nudity", () => {
       note: "",
       page: "/",
       reporterUserId: null,
+      reporterEmail: null,
+      reporterIp: "198.51.100.8",
+      userAgent: "",
       lookupEmail: async () => undefined,
     });
     expect(saved.held).toBe(false);

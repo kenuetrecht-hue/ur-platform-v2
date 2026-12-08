@@ -35,16 +35,21 @@ export const memberSafetyRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const header = ctx.req.headers["user-agent"];
+      const userAgent = Array.isArray(header) ? header[0] ?? "" : header ?? "";
       return fileMemberSafetyReport({
         reason: input.reason,
         who: input.who,
         note: input.note ?? "",
         page: input.page ?? "",
         reporterUserId: ctx.user ? String(ctx.user.id) : null,
+        reporterEmail: ctx.user?.email ?? null,
+        reporterIp: ctx.ip,
+        userAgent,
         lookupEmail: async (email) => {
           const user = await getUserByEmail(email);
           if (!user) return undefined;
-          return { id: user.id, email: user.email };
+          return { id: user.id, email: user.email, name: user.name };
         },
       });
     }),

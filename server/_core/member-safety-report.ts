@@ -18,7 +18,14 @@ export type SafetyReport = {
   who: string;
   note: string;
   page: string;
+  held: boolean;
   heldUserId: string | null;
+  accusedEmail: string | null;
+  accusedName: string | null;
+  reporterUserId: string | null;
+  reporterEmail: string | null;
+  reporterIp: string;
+  userAgent: string;
   createdAt: string;
 };
 
@@ -49,12 +56,33 @@ export async function ensureSafetyTables(): Promise<void> {
       whoText varchar(200) NOT NULL,
       note varchar(500) NOT NULL,
       pagePath varchar(200) NOT NULL,
+      held tinyint NOT NULL DEFAULT 0,
       heldUserId varchar(64) NULL,
+      accusedEmail varchar(320) NULL,
+      accusedName varchar(200) NULL,
       reporterUserId varchar(64) NULL,
+      reporterEmail varchar(320) NULL,
+      reporterIp varchar(64) NOT NULL,
+      userAgent varchar(300) NOT NULL,
       createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id)
     )
   `);
+  const extraColumns = [
+    "ADD COLUMN held tinyint NOT NULL DEFAULT 0",
+    "ADD COLUMN accusedEmail varchar(320) NULL",
+    "ADD COLUMN accusedName varchar(200) NULL",
+    "ADD COLUMN reporterEmail varchar(320) NULL",
+    "ADD COLUMN reporterIp varchar(64) NOT NULL DEFAULT ''",
+    "ADD COLUMN userAgent varchar(300) NOT NULL DEFAULT ''",
+  ];
+  for (const clause of extraColumns) {
+    try {
+      await db.execute(sql.raw(`ALTER TABLE memberSafetyReports ${clause}`));
+    } catch {
+      /* The column is already there. */
+    }
+  }
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS memberSafetyHolds (
       userId varchar(64) NOT NULL,
@@ -78,18 +106,32 @@ async function rememberHold(userId: string, reason: SafetyReason): Promise<void>
   `);
 }
 
+function clip(value: string | null | undefined, max: number): string {
+  return sanitizeUserText(value ?? "", max);
+}
+
 export async function fileMemberSafetyReport(params: {
   reason: SafetyReason;
   who: string;
   note: string;
   page: string;
   reporterUserId: string | null;
-  lookupEmail?: (email: string) => Promise<{ id: number; email: string | null } | undefined>;
+  reporterEmail: string | null;
+  reporterIp: string;
+  userAgent: string;
+  lookupEmail?: (
+    email: string,
+  ) => Promise<{ id: number; email: string | null; name: string | null } | undefined>;
 }): Promise<{ ok: true; held: boolean; message: string }> {
-  const who = sanitizeUserText(params.who, 200);
-  const note = sanitizeUserText(params.note, 500);
-  const page = sanitizeUserText(params.page, 200);
+  const who = clip(params.who, 200);
+  const note = clip(params.note, 500);
+  const page = clip(params.page, 200);
+  const reporterEmail = params.reporterEmail ? clip(params.reporterEmail, 320).toLowerCase() : null;
+  const reporterIp = clip(params.reporterIp, 64) || "unknown";
+  const userAgent = clip(params.userAgent, 300);
   let heldUserId: string | null = null;
+  let accusedEmail: string | null = null;
+  let accusedName: string | null = null;
 
   const email = who.includes("@") ? who.trim().toLowerCase() : "";
   if (email && params.reason !== "other" && !isOwnerEmail(email) && params.lookupEmail) {
@@ -97,6 +139,8 @@ export async function fileMemberSafetyReport(params: {
       const found = await params.lookupEmail(email);
       if (found && !isOwnerEmail(found.email)) {
         heldUserId = String(found.id);
+        accusedEmail = found.email ? clip(found.email, 320).toLowerCase() : email;
+        accusedName = found.name ? clip(found.name, 200) : null;
         await rememberHold(heldUserId, params.reason);
       }
     } catch {
@@ -110,7 +154,14 @@ export async function fileMemberSafetyReport(params: {
     who,
     note,
     page,
+    held: Boolean(heldUserId),
     heldUserId,
+    accusedEmail,
+    accusedName,
+    reporterUserId: params.reporterUserId,
+    reporterEmail,
+    reporterIp,
+    userAgent,
     createdAt: new Date().toISOString(),
   };
   reports.push(report);
@@ -120,15 +171,24 @@ export async function fileMemberSafetyReport(params: {
     if (db) {
       await ensureSafetyTables();
       await db.execute(sql`
-        INSERT INTO memberSafetyReports (id, reason, whoText, note, pagePath, heldUserId, reporterUserId)
+        INSERT INTO memberSafetyReports (
+          id, reason, whoText, note, pagePath, held, heldUserId, accusedEmail, accusedName,
+          reporterUserId, reporterEmail, reporterIp, userAgent
+        )
         VALUES (
           ${report.id},
           ${report.reason},
           ${report.who},
           ${report.note},
           ${report.page},
+          ${report.held ? 1 : 0},
           ${report.heldUserId},
-          ${params.reporterUserId}
+          ${report.accusedEmail},
+          ${report.accusedName},
+          ${report.reporterUserId},
+          ${report.reporterEmail},
+          ${report.reporterIp},
+          ${report.userAgent}
         )
       `);
     }
