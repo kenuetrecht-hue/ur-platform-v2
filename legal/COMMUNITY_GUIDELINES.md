@@ -45,10 +45,9 @@ Users must not:
 - Share non-consensual intimate images or deepfakes
 - Engage in child sexual abuse material (CSAM) or child exploitation
 - Solicit sexual services or engage in sex trafficking
-- Share graphic sexual content (with limited exceptions for educational content)
+- Share graphic sexual content
+- Share nudity. A bathing suit or lingerie that covers the body is allowed. A bare body, a see-through picture of a bare body, or a nude live video is not allowed
 - Engage in sexual harassment or coercion
-
-**Exception:** Consensual adult content creators may share content marked as adult-only, subject to platform policies.
 
 ### 2.4 Illegal Activities
 

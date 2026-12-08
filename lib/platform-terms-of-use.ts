@@ -5,7 +5,7 @@
 
 export const TERMS_EFFECTIVE_DATE = "September 1, 2026";
 /** Bump this when conduct rules change — every member must re-check the box. */
-export const CONDUCT_RULES_VERSION = "2026-09-01";
+export const CONDUCT_RULES_VERSION = "2026-12-07";
 export const TERMS_BILLING_ENTITY = "UR Platform LLC";
 /** Domestic formation state — governing law and venue. Not a 50-state foreign qualification. */
 export const TERMS_HOME_STATE = "Indiana";
@@ -49,6 +49,14 @@ export const COMMUNITY_PURPOSE_POLICY =
   "UR Platform is here to have fun, to learn, to educate each other, and to be friendly. " +
   "Treat every member, specialist, and staff person with respect in chat, Talk, UR World, social posts, and voice.";
 
+export const NO_NUDITY_OR_CHILD_HARM_POLICY =
+  "Nudity is not allowed on UR. A bathing suit or lingerie that covers the body is allowed. " +
+  "A bare body, a see-through picture of a bare body, or a nude live video is not allowed, even if the person is an adult. " +
+  "Child sexual abuse material and any sexual content involving a minor will not be tolerated. " +
+  "UR will remove it, stop the account, keep the record, and report it to the National Center for Missing & Exploited Children and to law enforcement. " +
+  "Do not send those pictures to UR or to other members. Use Report a user on every page. " +
+  "This behavior will not be tolerated and will be reported.";
+
 export const ZERO_HARASSMENT_POLICY =
   "Zero tolerance for harassment, hate groups, and negative behavior. No bullying, threats, stalking, hate speech, " +
   "hate-group organizing, sexual harassment, or targeted abuse of any person — in chat, social posts, messages, voice, " +
@@ -81,6 +89,15 @@ export const PLATFORM_LIABILITY_SUMMARY =
   "claims between users, between users and creators, or arising from third-party services.";
 
 export const PLATFORM_TERMS_SECTIONS: TermsSection[] = [
+  {
+    id: "no-nudity",
+    title: "No nudity. Harm to a child is reported.",
+    bullets: [
+      NO_NUDITY_OR_CHILD_HARM_POLICY,
+      "This rule is in force on the website, the app, messages, posts, live video, and files sent to an AI.",
+      "If you break it, the account is stopped. Money paid to UR is forfeited. No refund. The matter is turned over to the authorities.",
+    ],
+  },
   {
     id: "acceptance",
     title: "Acceptance",
@@ -242,13 +259,14 @@ export const TERMS_SIGNUP_ACKNOWLEDGMENT =
   "Everyone must be 18 or older. I check the box: I am over the age of eighteen. If I lie about my age, UR Platform is not responsible. " +
   "UR does not sell my information. If account information is stolen, UR notifies me on this website. " +
   "We are here to have fun, learn, educate each other, and be friendly. No hate groups and no harassment. " +
+  "Nudity is not allowed. A bathing suit or lingerie that covers is allowed. Harm to a child will not be tolerated and will be reported to the authorities. " +
   "If I break these rules I will be asked to leave and all money invested is forfeited with no refunds. " +
   "Communications inside UR are saved, timestamped, and translated to English for owner review. " +
   "UR cooperates fully with the authorities. Rules may change at any time. No refunds on digital packages.";
 
 export const CONDUCT_CHECKBOX_LABEL =
   "I have read these rules. I check this box to sign them. I understand communications inside UR are saved, copied, timestamped, and translated to English. " +
-  "I understand there are no refunds. I understand hate, harassment, or criminal conduct means I leave the platform, money is forfeited, and UR may turn the matter over to the authorities. " +
+  "I understand there are no refunds. I understand hate, harassment, nudity, or harm to a child means I leave the platform, money is forfeited, and UR will turn the matter over to the authorities. " +
   "I understand these rules can change at any time and I will need to check the box again.";
 
 export const PURCHASE_NO_REFUND_CHECKBOX_LABEL =
@@ -266,6 +284,7 @@ export function getTermsSection(id: string): TermsSection | undefined {
 
 export function listConductRuleBullets(): string[] {
   return [
+    NO_NUDITY_OR_CHILD_HARM_POLICY,
     COMMUNITY_PURPOSE_POLICY,
     ZERO_HARASSMENT_POLICY,
     HARASSMENT_ENFORCEMENT_POLICY,

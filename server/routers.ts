@@ -51,6 +51,7 @@ import { aiFreeBoardRouter } from "./routers/ai-free-board-router";
 import { platformSearchRouter } from "./routers/platform-search-router";
 import { ageKycRouter } from "./routers/age-kyc-router";
 import { conductRouter } from "./routers/conduct-router";
+import { memberSafetyRouter } from "./routers/member-safety-router";
 import { specialistToolsRouter } from "./routers/specialist-tools-router";
 import { destroyAllSessionsForUser } from "./_core/forge-session-manager";
 import { getAgeKycPublicStatus } from "./_core/age-kyc-service";
@@ -273,6 +274,7 @@ export const appRouter = router({
   platformSearch: platformSearchRouter,
   ageKyc: ageKycRouter,
   conduct: conductRouter,
+  memberSafety: memberSafetyRouter,
   specialistTools: specialistToolsRouter,
 });
 

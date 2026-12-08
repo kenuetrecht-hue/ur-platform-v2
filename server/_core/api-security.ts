@@ -36,6 +36,7 @@ export type ApiNamespace =
   | "jobsite"
   | "video"
   | "calls"
+  | "safety"
   | "default";
 
 type WindowBucket = {
@@ -88,6 +89,7 @@ const NAMESPACE_USER_LIMITS: Record<ApiNamespace, number> = {
   video: 300,
   // A call polls the room and sends a heartbeat for as long as it lasts.
   calls: 20_000,
+  safety: 30,
   default: 500,
 };
 
@@ -115,6 +117,7 @@ const NAMESPACE_IP_LIMITS_PER_MINUTE: Partial<Record<ApiNamespace, number>> = {
   commerce: 20,
   video: 60,
   calls: 900,
+  safety: 12,
 };
 const DEFAULT_IP_LIMIT_PER_MINUTE = 180;
 

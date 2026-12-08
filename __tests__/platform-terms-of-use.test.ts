@@ -49,6 +49,14 @@ describe("platform-terms-of-use", () => {
     expect(HUMAN_CONDUCT_POLICY.toLowerCase()).toMatch(/not ur platform llc|not the platform owner/);
   });
 
+  it("puts the no-nudity and report rule first", () => {
+    expect(PLATFORM_TERMS_SECTIONS[0]?.id).toBe("no-nudity");
+    const text = PLATFORM_TERMS_SECTIONS[0]?.bullets.join(" ") ?? "";
+    expect(text).toMatch(/will not be tolerated and will be reported/i);
+    expect(text).toMatch(/bathing suit or lingerie/i);
+    expect(text).toMatch(/National Center for Missing & Exploited Children/i);
+  });
+
   it("includes dedicated harassment, refunds, and human-conduct sections", () => {
     expect(PLATFORM_TERMS_SECTIONS.some((s) => s.id === "harassment")).toBe(true);
     expect(PLATFORM_TERMS_SECTIONS.some((s) => s.id === "ai-no-refunds")).toBe(true);

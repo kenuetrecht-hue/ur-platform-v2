@@ -9,6 +9,7 @@ import {
   translateForMember,
 } from "../_core/world-monitor-service";
 import { requireWorldAccess } from "./conduct-router";
+import { assertMemberCanPublish, assertNoNudity } from "./member-safety-router";
 import { isOwnerEmail } from "../_core/owner-auth";
 import {
   acceptFriendRequest,
@@ -268,6 +269,8 @@ export const socialRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       requireWorldAccess(ctx);
+      assertMemberCanPublish(String(ctx.user.id));
+      assertNoNudity([input.body]);
       const { flag } = await recordAndMonitorCommunication({
         channel: "direct_message",
         userId: String(ctx.user.id),
@@ -327,6 +330,8 @@ export const socialRouter = router({
     .mutation(async ({ ctx, input }) => {
       requireWorldAccess(ctx);
       const userId = socialUser(ctx);
+      assertMemberCanPublish(userId);
+      assertNoNudity([input.subject, input.body, input.imageUrl, input.videoUrl]);
       const { flag } = await recordAndMonitorCommunication({
         channel: "direct_message",
         userId,
@@ -1014,6 +1019,8 @@ export const socialRouter = router({
       await assertUserIsAgeVerified(ctx.user.id);
       requireWorldAccess(ctx);
       const userId = socialUser(ctx);
+      assertMemberCanPublish(userId);
+      assertNoNudity([input.body, input.imageUrl, input.videoUrl, input.linkUrl]);
       const { flag } = await recordAndMonitorCommunication({
         channel: "social_post",
         userId,

@@ -10,7 +10,7 @@ export default function PublicTermsScreen() {
     <PublicLegalScreen
       kicker="PUBLIC LEGAL"
       title="Terms of Use"
-      lede="What you agree to when you use UR Platform. No account is required to read this page."
+      lede="Nudity is not allowed. A bathing suit or lingerie that covers is allowed. Harm to a child will not be tolerated and will be reported to the authorities. No account is required to read these Terms of Use."
       effectiveDate={TERMS_EFFECTIVE_DATE}
       sections={[...WHAT_WE_SELL_SECTIONS, ...PLATFORM_TERMS_SECTIONS]}
     />
