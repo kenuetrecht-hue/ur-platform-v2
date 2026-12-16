@@ -42,6 +42,7 @@ import {
   publishOwnerSocialPost,
 } from "../_core/social-publisher-service";
 import { SOCIAL_NETWORKS } from "../../lib/social-publisher-types";
+import { loadOwnerMoneySheet } from "../_core/owner-money-sheet-service";
 import {
   getOwnerCommandCenterSnapshot,
   hydrateOwnerCommandCenter,
@@ -519,6 +520,8 @@ export const platformOpsRouter = router({
         autoIsolateSection: ctx.isPlatformOwner,
       }),
     ),
+
+  getMoneySheet: ownerProcedure.query(() => loadOwnerMoneySheet()),
 
   listOwnerPriceCatalog: ownerProcedure.query(() => listOwnerPriceCatalog()),
 

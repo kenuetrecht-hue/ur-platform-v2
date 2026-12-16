@@ -8,6 +8,7 @@ import { OwnerCommandCenterPanel } from "@/components/owner-command-center-panel
 import { PlatformConductReviewPanel } from "@/components/platform-conduct-review-panel";
 import { PlatformOpsConsole } from "@/components/platform-ops-console";
 import { CommerceOpsPanel } from "@/components/commerce-ops-panel";
+import { OwnerMoneySheetPanel } from "@/components/owner-money-sheet-panel";
 import { CommerceTrendOpsPanel } from "@/components/commerce-trend-ops-panel";
 import { FairShowOwnerPanel } from "@/components/fair-show-owner-panel";
 import { SecurityNoticeOpsPanel } from "@/components/security-notice-ops-panel";
@@ -95,6 +96,7 @@ export default function OwnerOpsScreen() {
 
   const deskBody = (
     <>
+      {isPlatformOwner && opsTab === "money" ? <OwnerMoneySheetPanel /> : null}
       {consoleDesk ? (
         <PlatformOpsConsole
           desk={consoleDesk}
