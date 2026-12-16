@@ -49,6 +49,7 @@ const config: ExpoConfig = {
   newArchEnabled: true,
   ios: {
     supportsTablet: true,
+    usesAppleSignIn: true,
     bundleIdentifier: env.iosBundleId,
     associatedDomains: ["applinks:urplatform.llc", "applinks:www.urplatform.llc"],
     infoPlist: {

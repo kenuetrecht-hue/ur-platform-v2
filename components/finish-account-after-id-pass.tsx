@@ -20,6 +20,8 @@ import { persistJoinPassword } from "@/lib/persist-join-password";
 import { EXISTING_ACCOUNT_LOGIN_HINT } from "@/lib/existing-join-login";
 import { explainAuthFailure } from "@/lib/auth-network-error";
 import { readWebTextInputValue } from "@/lib/read-web-input-value";
+import { SocialSignInButtons } from "@/components/social-sign-in-buttons";
+import { rememberSignedInApiDevice } from "@/lib/known-api-device";
 
 function nameFromEmail(email: string): string {
   const local = email.split("@")[0]?.replace(/[._+-]+/g, " ").trim();
@@ -42,6 +44,7 @@ export function FinishAccountAfterIdPass({ autoFocusEmail = true }: { autoFocusE
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const acceptRules = trpc.conduct.accept.useMutation();
+  const turnstileConfig = trpc.auth.turnstileConfig.useQuery(undefined, { staleTime: 60_000 });
 
   useEffect(() => {
     setStayLoggedIn(true);
@@ -221,6 +224,18 @@ export function FinishAccountAfterIdPass({ autoFocusEmail = true }: { autoFocusE
         testID="confirm-over-18"
       />
       <TurnstileWidget action="signup" onToken={setTurnstileToken} />
+      <SocialSignInButtons
+        disabled={busy}
+        requireAgreement
+        agreed={agreed}
+        turnstileRequired={turnstileConfig.data?.required}
+        turnstileToken={turnstileToken}
+        onError={setError}
+        onSignedIn={async () => {
+          rememberSignedInApiDevice();
+          router.replace(AFTER_ID_PASS_HREF);
+        }}
+      />
 
       {error ? (
         <Text style={{ color: "#c0392b", fontSize: 14, lineHeight: 20 }}>{error}</Text>

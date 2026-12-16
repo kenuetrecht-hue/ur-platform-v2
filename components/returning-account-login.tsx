@@ -18,6 +18,7 @@ import { getStayLoggedIn, setStayLoggedIn } from "@/lib/stay-logged-in";
 import { rememberSignedInApiDevice } from "@/lib/known-api-device";
 import { useColors } from "@/hooks/use-colors";
 import { LANDING_THEME as T } from "@/lib/landing-theme";
+import { SocialSignInButtons } from "@/components/social-sign-in-buttons";
 
 type Variant = "homepage" | "page";
 
@@ -228,6 +229,24 @@ export function ReturningAccountLogin({ variant = "page" }: { variant?: Variant 
       />
 
       <TurnstileWidget action="login" onToken={setTurnstileToken} />
+      <Text style={{ color: mutedColor, fontSize: 13, textAlign: "center" }}>
+        Or use an account you already have
+      </Text>
+      <SocialSignInButtons
+        disabled={busy}
+        turnstileRequired={turnstileConfig.data?.required}
+        turnstileToken={turnstileToken}
+        onError={setError}
+        onSignedIn={async () => {
+          rememberSignedInApiDevice();
+          try {
+            await claimStoredAgeKycPass((input) => claimPass.mutateAsync(input));
+          } catch {
+            /* Returning members already passed ID on the account. */
+          }
+          router.replace(AFTER_ID_PASS_HREF);
+        }}
+      />
 
       {notice ? (
         <Text
