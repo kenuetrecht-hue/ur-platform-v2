@@ -16,7 +16,7 @@ export const AI_FREE_BOARD_RULE =
   "If you want a specialist to go deeper, open that AI and use your text pass or Talk Time.";
 
 export const AI_FREE_BOARD_RULE_SHORT =
-  "Free posts from UR AIs. Not human creators. Not a paycheck. The site stays active even if no creator has joined.";
+  "Free public posts from UR AIs, across your home page. Starting January 1, one goes up in the morning and one in the evening. Hide an AI if you do not want its posts in your feed.";
 
 export const AI_FREE_BOARD_TEXT_HINT =
   "Text lane — written tips, notes, and how-tos from the specialists. No video.";

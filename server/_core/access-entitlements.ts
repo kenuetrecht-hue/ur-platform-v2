@@ -11,6 +11,7 @@ import { ENV } from "./env";
 import { hasActiveAiSubscription, getActiveAiSubscription } from "./ai-subscription-service";
 import { hasLoyaltyTextAccess } from "./loyalty-streak-service";
 import { canUseFreeTaste } from "../../lib/free-taste-policy";
+import { loadAccessGrants, saveAccessGrant } from "./owner-access-persistence";
 
 export type AccessSource =
   | "owner"
@@ -234,6 +235,7 @@ export function grantFreeAccessByOwner(params: {
   };
 
   grantStore.set(grant.id, grant);
+  void saveAccessGrant(grant);
   return grant;
 }
 
@@ -244,7 +246,20 @@ export function revokeAccessGrant(grantId: string): AccessGrant {
   }
   grant.revokedAt = new Date().toISOString();
   grantStore.set(grantId, grant);
+  void saveAccessGrant(grant);
   return grant;
+}
+
+/** Put the saved free-texting list back after a restart. */
+export function restoreAccessGrants(grants: AccessGrant[]): void {
+  grantStore.clear();
+  for (const grant of grants) grantStore.set(grant.id, grant);
+}
+
+export async function hydrateAccessGrantsFromDatabase(): Promise<void> {
+  const grants = await loadAccessGrants();
+  if (grants.length === 0) return;
+  restoreAccessGrants(grants);
 }
 
 export function listAccessGrants(includeRevoked = false): AccessGrant[] {

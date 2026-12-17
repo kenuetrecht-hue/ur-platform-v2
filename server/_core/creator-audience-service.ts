@@ -4,6 +4,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { isNotedPlatformOwner } from "./owner-user-id";
 import {
   deleteCreatorFollow,
   deletePaidChannelSub,
@@ -122,10 +123,20 @@ export function followCreatorChannel(params: {
   return record;
 }
 
+export function assertOwnerConnectionStays(followerUserId: string, creatorUserId: string): void {
+  if (isNotedPlatformOwner(followerUserId) || isNotedPlatformOwner(creatorUserId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "The platform owner stays connected. You cannot unfollow or block that account.",
+    });
+  }
+}
+
 export function unfollowCreatorChannel(params: {
   followerUserId: string;
   creatorUserId: string;
 }): boolean {
+  assertOwnerConnectionStays(params.followerUserId, params.creatorUserId);
   const paid = paidSubs.get(paidKey(params.followerUserId, params.creatorUserId));
   if (paid && isPaidSubActive(paid)) {
     throw new TRPCError({

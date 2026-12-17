@@ -15,6 +15,8 @@ import {
   type AiFreeBoardLane,
 } from "../../lib/ai-free-board-policy";
 import { AI_FREE_BOARD_SEEDS, type AiFreeBoardSeed } from "../../lib/ai-free-board-catalog";
+import { dueAiDailyPosts, isAiDailyFeedLive } from "../../lib/ai-daily-feed";
+import { loadAiFeedMutes, saveAiFeedMute } from "./ai-feed-mute-persistence";
 import { CREATOR_FREE_VIDEO_SHARE_NOTICE } from "../../lib/creator-free-content-policy";
 import { buildPlatformPublicUrl } from "../../lib/platform-urls";
 import { sanitizeUserText } from "./input-sanitize";
@@ -46,6 +48,7 @@ export type AiFreeBoardPostView = AiFreeBoardPost & {
 const posts = new Map<string, AiFreeBoardPost>();
 const likes = new Map<string, Set<string>>();
 const usedSeeds = new Set<string>();
+const mutedByUser = new Map<string, Set<string>>();
 let publisherTimer: ReturnType<typeof setInterval> | null = null;
 
 function creatorCard(creatorAiId: string) {
@@ -56,10 +59,10 @@ function creatorCard(creatorAiId: string) {
   return creator;
 }
 
-function publishSeed(seed: AiFreeBoardSeed, publishedAtMs = Date.now()): AiFreeBoardPost {
+function publishSeed(seed: AiFreeBoardSeed, publishedAtMs = Date.now(), id = randomUUID()): AiFreeBoardPost {
   const creator = creatorCard(seed.creatorAiId);
   const post: AiFreeBoardPost = {
-    id: randomUUID(),
+    id,
     seedId: seed.seedId,
     creatorAiId: seed.creatorAiId,
     creatorName: creator.name,
@@ -113,15 +116,63 @@ export function publishNextAiFreeBoardPost(prefer?: AiFreeBoardLane): AiFreeBoar
   return publishSeed(seed);
 }
 
+function ensureDailyPosts(now = new Date()): void {
+  for (const plan of dueAiDailyPosts(now, AI_FREE_BOARD_SEEDS)) {
+    if (posts.has(plan.id)) continue;
+    const post = publishSeed(plan.seed, Date.parse(plan.publishedAt), plan.id);
+    usedSeeds.delete(plan.seed.seedId);
+    posts.set(post.id, post);
+  }
+}
+
+function mutedSet(userId: string): Set<string> {
+  let set = mutedByUser.get(userId);
+  if (!set) {
+    set = new Set();
+    mutedByUser.set(userId, set);
+  }
+  return set;
+}
+
+export function muteAiFeed(params: { userId: string; creatorAiId: string }): { muted: string[] } {
+  creatorCard(params.creatorAiId);
+  const set = mutedSet(params.userId);
+  set.add(params.creatorAiId);
+  void saveAiFeedMute({ userId: params.userId, creatorAiId: params.creatorAiId, muted: true });
+  return { muted: [...set] };
+}
+
+export function unmuteAiFeed(params: { userId: string; creatorAiId: string }): { muted: string[] } {
+  const set = mutedSet(params.userId);
+  set.delete(params.creatorAiId);
+  void saveAiFeedMute({ userId: params.userId, creatorAiId: params.creatorAiId, muted: false });
+  return { muted: [...set] };
+}
+
+export function restoreAiFeedMutes(rows: Array<{ userId: string; creatorAiId: string }>): void {
+  mutedByUser.clear();
+  for (const row of rows) mutedSet(row.userId).add(row.creatorAiId);
+}
+
+export async function hydrateAiFeedMutesFromDatabase(): Promise<void> {
+  const rows = await loadAiFeedMutes();
+  if (rows.length === 0) return;
+  restoreAiFeedMutes(rows);
+}
+
 export function listAiFreeBoard(params: {
   lane?: AiFreeBoardLane;
   creatorAiId?: string;
   viewerUserId?: string;
   limit?: number;
-}): { posts: AiFreeBoardPostView[]; rule: string; textCount: number; watchCount: number } {
+}): { posts: AiFreeBoardPostView[]; rule: string; textCount: number; watchCount: number; mutedCreatorIds: string[] } {
   ensureAiFreeBoardSeeded();
+  ensureDailyPosts();
   const limit = Math.min(params.limit ?? 40, 60);
-  const all = [...posts.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const hidden = params.viewerUserId ? mutedByUser.get(params.viewerUserId) : undefined;
+  const all = [...posts.values()]
+    .filter((post) => !hidden?.has(post.creatorAiId))
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const filtered = rankForMemberInterests(
     all.filter((post) => {
       if (params.lane && post.lane !== params.lane) return false;
@@ -142,6 +193,7 @@ export function listAiFreeBoard(params: {
       likedByMe: params.viewerUserId ? Boolean(likes.get(post.id)?.has(params.viewerUserId)) : false,
       talkHref: `/ai/${post.creatorAiId}`,
     })),
+    mutedCreatorIds: hidden ? [...hidden] : [],
   };
 }
 
@@ -189,6 +241,7 @@ export function startAiFreeBoardPublisher(): void {
   if (publisherTimer) return;
   publisherTimer = setInterval(() => {
     try {
+      if (isAiDailyFeedLive()) return;
       const prefer: AiFreeBoardLane = Date.now() % 2 === 0 ? "text" : "watch";
       publishNextAiFreeBoardPost(prefer);
     } catch (error) {
@@ -209,4 +262,5 @@ export function _resetAiFreeBoardForTests(): void {
   posts.clear();
   likes.clear();
   usedSeeds.clear();
+  mutedByUser.clear();
 }

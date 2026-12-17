@@ -17,6 +17,7 @@ import { calculateCustomerCheckout } from "../../lib/stripe-checkout-pricing";
 import { awardAiSubscriptionPurchasePoints } from "./loyalty-activity-service";
 import { markPaidAiPurchaseDuringStreak } from "./loyalty-streak-service";
 import { indianaYearMonth } from "../../lib/owner-ops-auto-speak";
+import { loadAiSubscriptions, saveAiSubscription } from "./ai-subscription-persistence";
 
 /** Platform-owned AI specialists — UR Platform LLC keeps 100% of subscription revenue */
 export const AI_SUBSCRIPTION_PLATFORM_SHARE_BPS = 10000;
@@ -127,6 +128,21 @@ function deactivateUserSubscriptions(userId: string, creatorId?: string): void {
 
 function writeSubscription(record: AiSubscriptionRecord): void {
   subscriptionStore.set(subscriptionKey(record.userId, record.creatorId), record);
+  void saveAiSubscription(record);
+}
+
+/** Put saved text passes back after a restart. Later rows replace earlier ones for the same person. */
+export function restoreAiSubscriptions(records: AiSubscriptionRecord[]): void {
+  subscriptionStore.clear();
+  for (const record of records) {
+    subscriptionStore.set(subscriptionKey(record.userId, record.creatorId), record);
+  }
+}
+
+export async function hydrateAiSubscriptionsFromDatabase(): Promise<void> {
+  const records = await loadAiSubscriptions();
+  if (records.length === 0) return;
+  restoreAiSubscriptions(records);
 }
 
 export function purchaseAiSubscription(params: {

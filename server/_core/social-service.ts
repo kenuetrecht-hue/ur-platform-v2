@@ -7,9 +7,11 @@ import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { ENV } from "./env";
 import { getPlatformOwnerDisplayName, isOwnerEmail } from "./owner-auth";
+import { clearPlatformOwnerUserId, isNotedPlatformOwner, notePlatformOwnerUserId } from "./owner-user-id";
 import { getUserByEmail, getUserByOpenId, listJoinedMembers } from "../db";
 import { toSupabaseOpenId } from "../supabase-auth";
 import {
+  assertOwnerConnectionStays,
   followCreatorChannel,
   unfollowCreatorChannel,
   _resetCreatorAudienceForTests,
@@ -81,6 +83,7 @@ export function registerSocialUser(params: {
   }
   if (isOwnerEmail(params.email)) {
     cachedOwnerUserId = params.userId;
+    notePlatformOwnerUserId(params.userId);
   }
 }
 
@@ -137,6 +140,21 @@ function memberMediaUrl(url: string | undefined): string | undefined {
   return trimmed;
 }
 
+function ownerMemberPair(ownerUserId: string, memberUserId: string): Friendship | null {
+  for (const friendship of friendships.values()) {
+    const pair =
+      (friendship.userId === ownerUserId && friendship.friendUserId === memberUserId) ||
+      (friendship.userId === memberUserId && friendship.friendUserId === ownerUserId);
+    if (pair) return friendship;
+  }
+  return null;
+}
+
+function connectOwnerAndMemberFeeds(ownerUserId: string, memberUserId: string): void {
+  followCreatorChannel({ followerUserId: memberUserId, creatorUserId: ownerUserId });
+  followCreatorChannel({ followerUserId: ownerUserId, creatorUserId: memberUserId });
+}
+
 function friendshipExists(userIdA: string, userIdB: string): boolean {
   return [...friendships.values()].some(
     (f) =>
@@ -179,14 +197,20 @@ async function resolveOwnerSocialUserId(): Promise<string | null> {
     const indexed = emailIndex.get(ENV.platformOwnerEmail.toLowerCase().trim());
     if (indexed) {
       cachedOwnerUserId = indexed;
+      notePlatformOwnerUserId(indexed);
       return indexed;
     }
+  }
+
+  if (process.env.VITEST === "true" || process.env.NODE_ENV === "test") {
+    return null;
   }
 
   if (ENV.platformOwnerSupabaseId) {
     const owner = await getUserByOpenId(toSupabaseOpenId(ENV.platformOwnerSupabaseId));
     if (owner) {
       cachedOwnerUserId = String(owner.id);
+      notePlatformOwnerUserId(cachedOwnerUserId);
       if (owner.email) {
         emailIndex.set(owner.email.toLowerCase().trim(), cachedOwnerUserId);
       }
@@ -198,6 +222,7 @@ async function resolveOwnerSocialUserId(): Promise<string | null> {
     const owner = await getUserByEmail(ENV.platformOwnerEmail);
     if (owner) {
       cachedOwnerUserId = String(owner.id);
+      notePlatformOwnerUserId(cachedOwnerUserId);
       if (owner.email) {
         emailIndex.set(owner.email.toLowerCase().trim(), cachedOwnerUserId);
       }
@@ -225,13 +250,16 @@ async function createOwnerWelcomeFriendship(params: {
   if (!ownerUserId || ownerUserId === params.userId) {
     return null;
   }
-  if (friendshipExists(ownerUserId, params.userId)) {
-    return [...friendships.values()].find(
-      (f) =>
-        f.status === "accepted" &&
-        ((f.userId === ownerUserId && f.friendUserId === params.userId) ||
-          (f.userId === params.userId && f.friendUserId === ownerUserId)),
-    ) ?? null;
+  notePlatformOwnerUserId(ownerUserId);
+  const existing = ownerMemberPair(ownerUserId, params.userId);
+  if (existing) {
+    if (existing.status !== "accepted") {
+      existing.status = "accepted";
+      existing.acceptedAt = new Date().toISOString();
+      storeFriendship(existing);
+    }
+    connectOwnerAndMemberFeeds(ownerUserId, params.userId);
+    return existing;
   }
 
   const ownerEmail = (ENV.platformOwnerEmail ?? "").toLowerCase().trim();
@@ -244,6 +272,7 @@ async function createOwnerWelcomeFriendship(params: {
     memberEmail,
     memberName: params.displayName || memberEmail.split("@")[0] || "Friend",
   });
+  connectOwnerAndMemberFeeds(ownerUserId, params.userId);
 
   const welcome = buildOwnerWelcomeMessage({
     memberName: params.displayName,
@@ -297,12 +326,19 @@ export async function backfillOwnerWelcomeFriends(): Promise<number> {
   return linked;
 }
 
+export function _markFriendshipBlockedForTests(userIdA: string, userIdB: string): void {
+  const pair = ownerMemberPair(userIdA, userIdB);
+  if (!pair) return;
+  pair.status = "blocked";
+}
+
 export function _resetSocialStateForTests(): void {
   friendships.clear();
   messages.length = 0;
   subscriptions.clear();
   emailIndex.clear();
   cachedOwnerUserId = undefined;
+  clearPlatformOwnerUserId();
   welcomeFriendInFlight.clear();
   _resetCreatorAudienceForTests();
 }
@@ -610,6 +646,7 @@ export function unsubscribeFromCreator(params: {
   subscriberUserId: string;
   creatorUserId: string;
 }): boolean {
+  assertOwnerConnectionStays(params.subscriberUserId, params.creatorUserId);
   unfollowCreatorChannel({
     followerUserId: params.subscriberUserId,
     creatorUserId: params.creatorUserId,

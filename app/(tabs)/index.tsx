@@ -66,6 +66,7 @@ export default function HomeScreen() {
         {hubTab === "start" ? (
           <>
             <BecomeCreatorHomeCard />
+            <AiFreeBoardPanel compact />
             <SocialFeedPreview />
             <HomeLaunchPromoBanner />
             <MemberInterestCard />

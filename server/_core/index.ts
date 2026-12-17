@@ -41,6 +41,9 @@ import { isDevAgeKycBypassEnabled } from "../../lib/dev-age-kyc-mode";
 import { hydrateContentProtectionFromDatabase } from "./creator-content-protection-service";
 import { hydrateCreatorRosterFromDatabase } from "./partner-program-service";
 import { hydrateRecentAiUserMemory } from "./ai-user-memory-persistence";
+import { hydrateAccessGrantsFromDatabase } from "./access-entitlements";
+import { hydrateAiFeedMutesFromDatabase } from "./ai-free-board-service";
+import { hydrateAiSubscriptionsFromDatabase } from "./ai-subscription-service";
 import { startPlatformOpsMonitor } from "./platform-ops-monitor";
 import { startAiFreeBoardPublisher } from "./ai-free-board-service";
 import { isPayloadTooLargeError, jsonBodyLimitForPath } from "./json-body-limit";
@@ -314,6 +317,9 @@ async function startServer() {
   void hydrateContentProtectionFromDatabase();
   void hydrateCreatorRosterFromDatabase();
   void hydrateRecentAiUserMemory();
+  void hydrateAccessGrantsFromDatabase();
+  void hydrateAiFeedMutesFromDatabase();
+  void hydrateAiSubscriptionsFromDatabase();
   startPlatformOpsMonitor();
   startAiFreeBoardPublisher();
   console.log(

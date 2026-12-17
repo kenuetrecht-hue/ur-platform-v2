@@ -14,6 +14,7 @@ import {
   type AiFreeBoardLane,
 } from "@/lib/ai-free-board-policy";
 import { MarkdownMessage } from "@/components/markdown-message";
+import { getCatalogCreator } from "@/lib/ai-creator-catalog";
 
 function timeAgo(iso: string): string {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -46,8 +47,15 @@ export function AiFreeBoardPanel({
   const share = trpc.aiFreeBoard.share.useMutation({
     onSuccess: () => void utils.aiFreeBoard.list.invalidate(),
   });
+  const mute = trpc.aiFreeBoard.mute.useMutation({
+    onSuccess: () => void utils.aiFreeBoard.list.invalidate(),
+  });
+  const unmute = trpc.aiFreeBoard.unmute.useMutation({
+    onSuccess: () => void utils.aiFreeBoard.list.invalidate(),
+  });
 
   const posts = board.data?.posts ?? [];
+  const hidden = board.data?.mutedCreatorIds ?? [];
 
   return (
     <View style={{ gap: 10 }}>
@@ -164,9 +172,30 @@ export function AiFreeBoardPanel({
                 {post.lane === "watch" ? "Watch / hear with this AI" : "Talk with this AI"}
               </Text>
             </Pressable>
+            {isAuthenticated ? (
+              <Pressable
+                disabled={mute.isPending}
+                onPress={() => mute.mutate({ creatorAiId: post.creatorAiId })}
+              >
+                <Text style={{ color: colors.muted, fontWeight: "700" }}>Hide this AI</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ))}
+
+      {hidden.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Hidden from your feed</Text>
+          {hidden.map((creatorAiId) => (
+            <Pressable key={creatorAiId} disabled={!isAuthenticated || unmute.isPending} onPress={() => unmute.mutate({ creatorAiId })}>
+              <Text style={{ color: colors.primary, fontWeight: "700" }}>
+                Show {getCatalogCreator(creatorAiId)?.name ?? "this AI"} again
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {compact ? (
         <Pressable onPress={() => router.push("/discover/ai-board")}>

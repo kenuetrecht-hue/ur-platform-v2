@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ENV } from "../server/_core/env";
+import { isFollowingCreator, unfollowCreatorChannel } from "../server/_core/creator-audience-service";
 import {
+  _markFriendshipBlockedForTests,
   _resetSocialStateForTests,
   ensureOwnerWelcomeFriendship,
   listFriends,
   listInboxMail,
   registerSocialUser,
+  unsubscribeFromCreator,
 } from "../server/_core/social-service";
 
 describe("owner welcome friend", () => {
@@ -36,6 +39,14 @@ describe("owner welcome friend", () => {
     const ownerFriends = listFriends(ownerId);
     expect(ownerFriends).toHaveLength(1);
     expect(ownerFriends[0]?.peerUserId).toBe("member-1");
+    expect(isFollowingCreator("member-1", ownerId)).toBe(true);
+    expect(isFollowingCreator(ownerId, "member-1")).toBe(true);
+    expect(() => unfollowCreatorChannel({ followerUserId: "member-1", creatorUserId: ownerId })).toThrow(
+      /cannot unfollow or block/i,
+    );
+    expect(() => unsubscribeFromCreator({ subscriberUserId: ownerId, creatorUserId: "member-1" })).toThrow(
+      /cannot unfollow or block/i,
+    );
 
     const inbox = listInboxMail("member-1");
     expect(inbox[0]?.subject).toContain("Thank you for joining UR");
@@ -90,6 +101,31 @@ describe("owner welcome friend", () => {
     expect(first?.id).toBe(second?.id);
     expect(listFriends(ownerId)).toHaveLength(1);
     expect(listFriends("member-race")[0]?.peerUserId).toBe(ownerId);
+  });
+
+  it("puts the friendship back if someone tried to block the owner", async () => {
+    registerSocialUser({
+      userId: ownerId,
+      email: ownerEmail,
+      displayName: "Platform Owner",
+    });
+    await ensureOwnerWelcomeFriendship({
+      userId: "member-block",
+      email: "block@ur.test",
+      displayName: "Blair",
+    });
+    _markFriendshipBlockedForTests(ownerId, "member-block");
+    expect(listFriends("member-block")).toHaveLength(0);
+
+    await ensureOwnerWelcomeFriendship({
+      userId: "member-block",
+      email: "block@ur.test",
+      displayName: "Blair",
+    });
+
+    expect(listFriends("member-block")).toHaveLength(1);
+    expect(listFriends("member-block")[0]?.peerUserId).toBe(ownerId);
+    expect(isFollowingCreator("member-block", ownerId)).toBe(true);
   });
 
   it("does not friend the platform owner with themselves", async () => {
