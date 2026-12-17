@@ -22,7 +22,8 @@ import {
 import { sanitizeChatAttachments, type SanitizedChatAttachment } from "./chat-attachment-service";
 import { withChatVisionInstruction } from "./chat-vision-prompt";
 import { getHiveCapabilities, shouldRunWebSearch } from "./ai-hive-capabilities";
-import { chatAttachmentGoesToModel, type ChatSearchCitation } from "../../lib/chat-attachment-types";
+import { type ChatSearchCitation } from "../../lib/chat-attachment-types";
+import { reviewChatUpload } from "./chat-upload-safety";
 import { VISION_UPLOAD_MESSAGE_UNITS } from "../../lib/usage-caps-catalog";
 import {
   buildHiveEnhancedSystemPrompt,
@@ -378,18 +379,27 @@ export async function handleCreatorAiChat(params: {
     const caps = getHiveCapabilities(params.creatorId);
     const attachments = params.attachments ?? [];
 
-    const visionAttachments = attachments
-      .filter((file) => chatAttachmentGoesToModel(file.mimeType))
-      .map((a) => ({
-        mimeType: a.mimeType,
-        base64: a.base64,
-      }));
-    const documentNames = attachments
-      .filter((file) => !chatAttachmentGoesToModel(file.mimeType))
-      .map((file) => file.fileName || "document");
-    const modelMessage = documentNames.length
-      ? `${message}\n\n[Documents on screen in this chat: ${documentNames.join(", ")}. They are there for the member to open.]`
-      : message;
+    const reviewed = reviewChatUpload({
+      message,
+      attachments,
+      userId,
+      userEmail: params.ctx.userEmail,
+      userName: params.ctx.userName,
+      skipRecord: params.ctx.landingDemo,
+    });
+    if (reviewed.blockedReply) {
+      return {
+        reply: reviewed.blockedReply,
+        model: "upload-safety",
+        creatorId: def.id,
+        creatorName: def.name,
+      };
+    }
+    const visionAttachments = reviewed.modelAttachments.map((file) => ({
+      mimeType: file.mimeType,
+      base64: file.base64,
+    }));
+    const modelMessage = reviewed.modelMessage;
 
     const shouldCommission =
       params.creatorId === BUSINESS_STEWARD_AI_ID &&

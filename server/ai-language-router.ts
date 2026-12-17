@@ -27,6 +27,7 @@ import {
   loadAiChatHistoryForModel,
 } from "./_core/ai-chat-persistence-service";
 import { chatAttachmentSchema, sanitizeChatAttachments } from "./_core/chat-attachment-service";
+import { reviewChatUpload } from "./_core/chat-upload-safety";
 import { withChatVisionInstruction } from "./_core/chat-vision-prompt";
 import { mapServiceErrorToTrpc } from "./_core/service-errors";
 import { notifyAiChatThreadUpdated } from "./_core/ai-chat-realtime-ws";
@@ -124,12 +125,46 @@ export const aiLanguageRouter = router({
           : undefined;
 
         const attachments = sanitizeChatAttachments(input.attachments);
-        const { reply: rawReply, model } = await generateGoogleChatReply({
-          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, attachments),
-          history,
+        const reviewed = reviewChatUpload({
           message,
+          attachments,
+          userId: String(ctx.user.id),
+          userEmail: ctx.user.email,
+          userName: ctx.user.name,
+        });
+        if (reviewed.blockedReply) {
+          try {
+            const syncMeta = await appendAiChatTurns({
+              userId: Number(ctx.user.id),
+              creatorId: "linguamate",
+              turns: [
+                { role: "user", content: message },
+                { role: "assistant", content: reviewed.blockedReply },
+              ],
+            });
+            if (syncMeta) {
+              notifyAiChatThreadUpdated({
+                userId: Number(ctx.user.id),
+                creatorId: "linguamate",
+                updatedAt: syncMeta.updatedAt,
+                threadId: syncMeta.threadId,
+              });
+            }
+          } catch {
+            // The member still sees why the file was blocked.
+          }
+          return {
+            reply: reviewed.blockedReply,
+            model: "upload-safety",
+            userId: ctx.user.id,
+          };
+        }
+        const { reply: rawReply, model } = await generateGoogleChatReply({
+          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, reviewed.modelAttachments),
+          history,
+          message: reviewed.modelMessage,
           responseLanguage: targetLanguage || undefined,
-          attachments: attachments.length ? attachments : undefined,
+          attachments: reviewed.modelAttachments.length ? reviewed.modelAttachments : undefined,
         });
 
         const guarded = enforceAiGuardrails({
@@ -230,14 +265,30 @@ ${text}
 """`;
 
         const attachments = sanitizeChatAttachments(input.attachments);
+        const reviewed = reviewChatUpload({
+          message: text,
+          attachments,
+          userId: String(ctx.user.id),
+          userEmail: ctx.user.email,
+          userName: ctx.user.name,
+        });
+        if (reviewed.blockedReply) {
+          return { translation: reviewed.blockedReply, model: "upload-safety", userId: ctx.user.id };
+        }
         const { reply: rawReply, model } = await generateGoogleChatReply({
-          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, attachments),
+          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, reviewed.modelAttachments),
           history: [],
-          message: attachments.length
-            ? `${prompt}\n\nA photo or document is attached. Read that file, say what is missing or cut off, then translate what you can see.`
-            : prompt,
+          message: `${prompt}${
+            reviewed.documentText
+              ? `\n\n[Words read from the attached document.]\n${reviewed.documentText}`
+              : ""
+          }${
+            reviewed.modelAttachments.length
+              ? "\n\nA photo or document is attached. Read that file, say what is missing or cut off, then translate what you can see."
+              : ""
+          }`,
           responseLanguage: targetLanguage,
-          attachments: attachments.length ? attachments : undefined,
+          attachments: reviewed.modelAttachments.length ? reviewed.modelAttachments : undefined,
         });
 
         const translation = enforceAiGuardrails({
@@ -302,14 +353,31 @@ Use sections: **Goal**, **New words**, **Grammar tip**, **Example dialogue**, **
         assertMessageWithinAiRole(instruction, "linguamate", ctx.isPlatformOwner);
 
         const attachments = sanitizeChatAttachments(input.attachments);
+        const reviewed = reviewChatUpload({
+          message: instruction,
+          attachments,
+          userId: String(ctx.user.id),
+          userEmail: ctx.user.email,
+          userName: ctx.user.name,
+        });
+        if (reviewed.blockedReply) {
+          return {
+            lesson: reviewed.blockedReply,
+            model: "upload-safety",
+            targetLanguage,
+            level: input.level,
+            mode: input.mode,
+            userId: ctx.user.id,
+          };
+        }
         const { reply: rawReply, model } = await generateGoogleChatReply({
-          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, attachments),
+          systemPrompt: withChatVisionInstruction(LANGUAGE_AI_SYSTEM_PROMPT, reviewed.modelAttachments),
           history: sanitizeChatHistory(input.history ?? [], teachBounds.turns, teachBounds.content),
-          message: attachments.length
-            ? `${instruction}\n\nA photo or document is attached. Use what is in that file, and say what is missing, in this lesson.`
-            : instruction,
+          message: reviewed.modelAttachments.length
+            ? `${reviewed.modelMessage}\n\nA photo or document is attached. Use what is in that file, and say what is missing, in this lesson.`
+            : reviewed.modelMessage,
           responseLanguage: targetLanguage,
-          attachments: attachments.length ? attachments : undefined,
+          attachments: reviewed.modelAttachments.length ? reviewed.modelAttachments : undefined,
         });
 
         const lesson = enforceAiGuardrails({

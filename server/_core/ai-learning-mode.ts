@@ -33,6 +33,7 @@ import {
   AI_CHAT_OWNER_MESSAGE_MAX,
 } from "../../lib/ai-chat-limits";
 import { sanitizeChatAttachments } from "./chat-attachment-service";
+import { reviewChatUpload } from "./chat-upload-safety";
 import { withChatVisionInstruction } from "./chat-vision-prompt";
 import type { ChatAttachmentInput } from "../../lib/chat-attachment-types";
 import { isOwnerOnlyPlatformAi } from "./platform-ops-ai";
@@ -425,6 +426,7 @@ export async function handleCreatorLearningSession(params: {
   topic?: string;
   userId: string;
   userEmail?: string | null;
+  userName?: string | null;
   isPlatformOwner: boolean;
   attachments?: ChatAttachmentInput[];
 }): Promise<{ lesson: string; model: string; creatorName: string }> {
@@ -505,13 +507,23 @@ export async function handleCreatorLearningSession(params: {
     .join("\n\n");
 
   const attachments = sanitizeChatAttachments(params.attachments);
+  const reviewed = reviewChatUpload({
+    message,
+    attachments,
+    userId: params.userId,
+    userEmail: params.userEmail,
+    userName: params.userName,
+  });
+  if (reviewed.blockedReply) {
+    return { lesson: reviewed.blockedReply, model: "upload-safety", creatorName: def.name };
+  }
   const { reply: rawReply, model } = await generateGoogleChatReply({
-    systemPrompt: withChatVisionInstruction(systemPrompt, attachments),
+    systemPrompt: withChatVisionInstruction(systemPrompt, reviewed.modelAttachments),
     history,
-    message: attachments.length
-      ? `${message}\n\nA photo or document is attached. Teach from what is in that file, including what is missing.`
-      : message,
-    attachments: attachments.length ? attachments : undefined,
+    message: reviewed.modelAttachments.length
+      ? `${reviewed.modelMessage}\n\nA photo or document is attached. Teach from what is in that file, including what is missing.`
+      : reviewed.modelMessage,
+    attachments: reviewed.modelAttachments.length ? reviewed.modelAttachments : undefined,
   });
 
   const reply = sanitizeAiReplyForRole(

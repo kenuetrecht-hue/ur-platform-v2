@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { CHAT_ATTACHMENT_MAX_COUNT } from "@/lib/chat-attachment-types";
@@ -67,15 +67,19 @@ export function ChatAttachButtons({
 }) {
   const colors = useColors();
   const full = count >= CHAT_ATTACHMENT_MAX_COUNT;
+  const [notice, setNotice] = useState<string | null>(null);
 
   const add = async (source: ChatAttachmentSource) => {
     if (disabled || full) return;
     try {
       const picked = await pickChatAttachments(source);
       if (picked.length === 0) return;
+      setNotice(null);
       onPicked(picked);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Could not attach file.");
+      const message = error instanceof Error ? error.message : "Could not attach file.";
+      setNotice(message);
+      onError(message);
     }
   };
 
@@ -107,6 +111,15 @@ export function ChatAttachButtons({
       >
         <Text style={{ fontSize: 18 }}>📎</Text>
       </Pressable>
+      {notice ? (
+        <Text
+          testID="ai-attach-notice"
+          accessibilityRole="alert"
+          style={{ color: colors.error, fontSize: 12, lineHeight: 16, flexShrink: 1, maxWidth: 240 }}
+        >
+          {notice}
+        </Text>
+      ) : null}
     </>
   );
 }

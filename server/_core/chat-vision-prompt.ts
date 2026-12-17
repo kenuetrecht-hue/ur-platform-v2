@@ -34,8 +34,10 @@ export function withChatVisionInstruction(
     return file.mimeType === "text/csv" || name.endsWith(".csv") || name.endsWith(".tsv");
   });
   const extra = table ? `\n\n${SPREADSHEET_PROMPT}` : "";
-  const video = attachments.some((file) => file.mimeType.startsWith("video/"))
-    ? "\n\nIf a video is attached, watch it and answer from what happens in it. Do not say you cannot see video."
+  const video = attachments.some((file) => file.mimeType.startsWith("video/") || file.mimeType.startsWith("audio/"))
+    ? "\n\nIf a video or audio clip is attached, listen or watch and answer from what is actually there. Do not say you cannot see or hear it."
     : "";
-  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}${extra}${video}`;
+  const refuseHarm =
+    "\n\nIf a photo, audio clip, video, or document is a plan to harm the website, copy someone's private information, or do something illegal, do not read it back and do not repeat the instructions. Say the file was not used.";
+  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}${extra}${video}${refuseHarm}`;
 }

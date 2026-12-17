@@ -4,6 +4,7 @@ import {
   normalizeChatAttachmentMime,
   sniffChatAttachmentMime,
 } from "./chat-attachment-mime";
+import { chatFileTooBigMessage } from "./chat-file-too-big";
 import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_COUNT,
@@ -18,7 +19,7 @@ export type PickedChatAttachment = ChatMessageAttachmentPreview & {
 export type ChatAttachmentSource = "camera" | "files";
 
 const FILE_ACCEPT =
-  "image/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf,.txt,.csv,.md,.mp4,.webm,.mov,.m4v,.doc,.docx,application/pdf,text/plain,text/csv,video/mp4,video/webm,video/quicktime";
+  "image/*,video/*,audio/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf,.txt,.csv,.md,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.doc,.docx,.xlsx,.rtf,application/pdf,text/plain,text/csv,video/mp4,audio/mpeg";
 
 function decodedBytes(base64: string): number {
   const clean = base64.replace(/\s/g, "");
@@ -26,12 +27,16 @@ function decodedBytes(base64: string): number {
   return Math.floor((clean.length * 3) / 4) - padding;
 }
 
+function sizeKind(mimeType: string): "video" | "audio" | "file" {
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "audio";
+  return "file";
+}
+
 function assertSize(bytes: number, mimeType: string): void {
-  const video = mimeType.startsWith("video/");
-  const max = video ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
-  if (bytes > max) {
-    throw new Error(video ? "Video is too large (max 6 MB)." : "File is too large (max 4 MB).");
-  }
+  const kind = sizeKind(mimeType);
+  const max = kind === "file" ? CHAT_ATTACHMENT_MAX_BYTES : CHAT_VIDEO_MAX_BYTES;
+  if (bytes > max) throw new Error(chatFileTooBigMessage(kind));
 }
 
 function finishAttachment(params: {
@@ -104,8 +109,8 @@ async function readWebFile(file: File): Promise<PickedChatAttachment> {
   }
 
   const named = normalizeChatAttachmentMime(file.type, file.name);
-  if ((file.type.startsWith("video/") || named?.startsWith("video/")) && file.size > CHAT_VIDEO_MAX_BYTES) {
-    throw new Error("Video is too large (max 6 MB).");
+  if ((file.type.startsWith("video/") || named?.startsWith("video/") || file.type.startsWith("audio/") || named?.startsWith("audio/")) && file.size > CHAT_VIDEO_MAX_BYTES) {
+    throw new Error(chatFileTooBigMessage(file.type.startsWith("audio/") || named?.startsWith("audio/") ? "audio" : "video"));
   }
   const imageLike =
     file.type.startsWith("image/") ||
@@ -272,11 +277,14 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
       "application/pdf",
       "image/*",
       "video/*",
+      "audio/*",
       "text/plain",
       "text/csv",
       "public.plain-text",
       "application/msword",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "public.rtf",
     ],
     multiple: true,
     copyToCacheDirectory: true,
@@ -287,10 +295,16 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
   const picked: PickedChatAttachment[] = [];
   for (const asset of doc.assets.slice(0, CHAT_ATTACHMENT_MAX_COUNT)) {
     const file = new FileSystem.File(asset.uri);
-    const video = (asset.mimeType ?? "").startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(asset.name ?? "");
-    const max = video ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
+    const kind = sizeKind(asset.mimeType ?? "") !== "file"
+      ? sizeKind(asset.mimeType ?? "")
+      : /\.(mp4|webm|mov|m4v)$/i.test(asset.name ?? "")
+        ? "video"
+        : /\.(mp3|wav|m4a|ogg)$/i.test(asset.name ?? "")
+          ? "audio"
+          : "file";
+    const max = kind === "file" ? CHAT_ATTACHMENT_MAX_BYTES : CHAT_VIDEO_MAX_BYTES;
     if (file.exists && file.size > max) {
-      throw new Error(video ? "Video is too large (max 6 MB)." : "File is too large (max 4 MB).");
+      throw new Error(chatFileTooBigMessage(kind));
     }
     picked.push(
       await fromNativeAsset({

@@ -16,8 +16,15 @@ export const CHAT_ATTACHMENT_MIME_TYPES = [
   "video/mp4",
   "video/webm",
   "video/quicktime",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/mp4",
+  "audio/webm",
+  "audio/ogg",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/rtf",
 ] as const;
 
 export type ChatAttachmentMimeType = (typeof CHAT_ATTACHMENT_MIME_TYPES)[number];
@@ -27,6 +34,7 @@ export function chatAttachmentGoesToModel(mimeType: string): boolean {
   return (
     mimeType.startsWith("image/") ||
     mimeType.startsWith("video/") ||
+    mimeType.startsWith("audio/") ||
     mimeType === "application/pdf" ||
     mimeType === "text/plain" ||
     mimeType === "text/csv"

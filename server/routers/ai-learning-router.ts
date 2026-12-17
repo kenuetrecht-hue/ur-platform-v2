@@ -293,6 +293,7 @@ export const aiLearningRouter = router({
           attachments: input.attachments,
           userId: String(ctx.user.id),
           userEmail: ctx.user.email,
+          userName: ctx.user.name,
           isPlatformOwner: ctx.isPlatformOwner,
         });
         recordUserActivity({

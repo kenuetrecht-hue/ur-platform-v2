@@ -4,6 +4,7 @@ import {
   normalizeChatAttachmentMime,
   sniffChatAttachmentMime,
 } from "../../lib/chat-attachment-mime";
+import { chatFileTooBigMessage } from "../../lib/chat-file-too-big";
 import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_COUNT,
@@ -75,19 +76,19 @@ export function sanitizeChatAttachments(
     }
 
     const bytes = estimateDecodedBytes(normalized);
-    const maxBytes = mimeType.startsWith("video/") ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
+    const mediaKind = mimeType.startsWith("video/") ? "video" : mimeType.startsWith("audio/") ? "audio" : "file";
+    const maxBytes = mediaKind === "file" ? CHAT_ATTACHMENT_MAX_BYTES : CHAT_VIDEO_MAX_BYTES;
     if (bytes <= 0 || bytes > maxBytes) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: mimeType.startsWith("video/")
-          ? "Each video must be under 6 MB. For a longer film, paste a YouTube or mp4 link."
-          : `Each photo or document must be under ${Math.round(CHAT_ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB.`,
+        message: chatFileTooBigMessage(mediaKind),
       });
     }
-    if (mimeType.startsWith("video/") && out.some((file) => file.mimeType.startsWith("video/"))) {
+    const isMedia = mediaKind !== "file";
+    if (isMedia && out.some((file) => file.mimeType.startsWith("video/") || file.mimeType.startsWith("audio/"))) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: "Send one video at a time.",
+        message: "Send one video or audio clip at a time.",
       });
     }
 
