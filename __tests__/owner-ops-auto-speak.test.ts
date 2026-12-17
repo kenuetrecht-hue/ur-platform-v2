@@ -59,7 +59,7 @@ describe("owner chat allowance", () => {
     expect(chat).not.toContain("autoSpeak === true");
     expect(chat).not.toContain("You are talking to an AI");
     expect(chat).not.toContain("buildAiChatDisclosure");
-    expect(ui).toContain("ownerOpsChat ? null");
+    expect(ui).toContain("ownerOpsChat || hideHeader ? null");
     expect(ui).toContain("isOwnerOpsAiId(creatorId)");
     expect(ui).toContain("useLayoutEffect");
     expect(ui).toContain("ur-chat-composer-owner");

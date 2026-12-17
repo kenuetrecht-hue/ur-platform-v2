@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   authorizationCodeFromRedirect,
   friendlySocialSignInError,
+  STORE_SIGN_IN_ENABLED,
   socialSignInRedirectUrl,
   supabaseProviderForSocialSignIn,
 } from "../lib/social-sign-in";
@@ -36,5 +37,6 @@ describe("social sign-in", () => {
   it("reads the code from the return link and explains a provider that is not paid yet", () => {
     expect(authorizationCodeFromRedirect("https://urplatform.llc/login?code=abc%20123")).toBe("abc 123");
     expect(friendlySocialSignInError("Provider is not enabled")).toMatch(/store accounts are paid/);
+    expect(STORE_SIGN_IN_ENABLED).toBe(false);
   });
 });

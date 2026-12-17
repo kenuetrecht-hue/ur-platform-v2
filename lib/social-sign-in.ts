@@ -5,6 +5,9 @@
  * Its discovery document is https://account.samsung.com/.well-known/openid-configuration
  */
 
+/** Off until the Google Play and Apple developer accounts are paid. */
+export const STORE_SIGN_IN_ENABLED = false;
+
 export const SOCIAL_SIGN_IN_CHOICES = [
   { id: "google", label: "Continue with Google" },
   { id: "apple", label: "Continue with Apple" },

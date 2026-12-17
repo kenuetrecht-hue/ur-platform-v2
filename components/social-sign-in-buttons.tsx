@@ -7,6 +7,7 @@ import {
   SOCIAL_SIGN_IN_CHOICES,
   authorizationCodeFromRedirect,
   friendlySocialSignInError,
+  STORE_SIGN_IN_ENABLED,
   socialSignInRedirectUrl,
   supabaseProviderForSocialSignIn,
   type SocialSignInId,
@@ -35,6 +36,8 @@ export function SocialSignInButtons({
   onError,
 }: Props) {
   const [busyId, setBusyId] = useState<SocialSignInId | null>(null);
+
+  if (!STORE_SIGN_IN_ENABLED) return null;
 
   const start = async (id: SocialSignInId) => {
     if (requireAgreement && !agreed) {

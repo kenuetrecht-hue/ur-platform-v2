@@ -19,6 +19,7 @@ import { rememberSignedInApiDevice } from "@/lib/known-api-device";
 import { useColors } from "@/hooks/use-colors";
 import { LANDING_THEME as T } from "@/lib/landing-theme";
 import { SocialSignInButtons } from "@/components/social-sign-in-buttons";
+import { STORE_SIGN_IN_ENABLED } from "@/lib/social-sign-in";
 
 type Variant = "homepage" | "page";
 
@@ -229,9 +230,11 @@ export function ReturningAccountLogin({ variant = "page" }: { variant?: Variant 
       />
 
       <TurnstileWidget action="login" onToken={setTurnstileToken} />
-      <Text style={{ color: mutedColor, fontSize: 13, textAlign: "center" }}>
-        Or use an account you already have
-      </Text>
+      {STORE_SIGN_IN_ENABLED ? (
+        <Text style={{ color: mutedColor, fontSize: 13, textAlign: "center" }}>
+          Or use an account you already have
+        </Text>
+      ) : null}
       <SocialSignInButtons
         disabled={busy}
         turnstileRequired={turnstileConfig.data?.required}

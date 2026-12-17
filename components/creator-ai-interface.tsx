@@ -256,8 +256,11 @@ export function CreatorAIInterface({
         "update CONTENTMATE_GEMINI_API_KEY in .env, save, then restart pnpm dev."
       );
     }
-    if (/please login|\b10001\b/i.test(raw)) {
-      return CHAT_PHOTO_SIGN_IN_MESSAGE;
+    if (/please login|\b10001\b|unauthorized|sign in again|jwt|token is expired/i.test(raw)) {
+      return "Your sign-in expired. Sign in again, then press Send. Your question stays in the box.";
+    }
+    if (/timed out|aborted|abort/i.test(raw)) {
+      return "That answer took too long. Your question stays in the box. Press Send to try again.";
     }
     return raw || "Sorry, I encountered an error. Please try again.";
   }
@@ -357,6 +360,13 @@ export function CreatorAIInterface({
           ? `[Attached ${attachmentsToSend[0]?.fileName ?? attachmentsToSend[0]?.mimeType}]`
           : `[Attached ${attachmentsToSend.length} files]`);
 
+      const signedIn = await refreshChatAccessToken();
+      if (!signedIn) {
+        setInputText(userMessage.slice(0, chatMessageMax));
+        setSendStatus("Your sign-in expired. Sign in again, then press Send. Your question stays in the box.");
+        return;
+      }
+
       loadingRef.current = true;
       setLoading(true);
       unlockWebAudio();
@@ -371,7 +381,7 @@ export function CreatorAIInterface({
         setInputText("");
       }
 
-      if (isAuthenticated && !chatSyncConnected) {
+      if (isAuthenticated && !chatSyncConnected && apiReachable === false) {
         if (attachmentsToSend.length > 0) {
           if (clearedInput) setInputText(rawText.slice(0, chatMessageMax));
           setSendStatus("The photo stays in the chat box. Send it when you're back online.");
@@ -391,6 +401,8 @@ export function CreatorAIInterface({
         ]);
         setSendStatus("Queued — sends when you're back online");
         scrollToBottom();
+        loadingRef.current = false;
+        setLoading(false);
         return;
       }
 
@@ -508,6 +520,7 @@ export function CreatorAIInterface({
       }
     },
     [
+      apiReachable,
       chatMutation,
       chatSyncConnected,
       creatorId,
@@ -595,6 +608,12 @@ export function CreatorAIInterface({
       setVoiceStatus(
         "Purchase talk time first — $5 in the app (20 min), $1 on web (5 min), $120 on web (500 min), or $200 on web (1,000 min). Open AI Talk Time below.",
       );
+      return;
+    }
+
+    const signedIn = await refreshChatAccessToken();
+    if (!signedIn) {
+      setVoiceStatus("Your sign-in expired. Sign in again, then press Hear. The words stay in this chat.");
       return;
     }
 
@@ -759,7 +778,7 @@ export function CreatorAIInterface({
       </View>
       ) : null}
 
-      {ownerOpsChat ? null : (
+      {ownerOpsChat || hideHeader ? null : (
       <View
         style={[
           styles.disclosureBanner,
@@ -783,7 +802,7 @@ export function CreatorAIInterface({
       </View>
       )}
 
-      {isStewardDesk ? null : (
+      {isStewardDesk || hideHeader ? null : (
         <FloatingCard style={{ marginHorizontal: 12, marginBottom: 8, padding: 10 }}>
           <ThanksStampsWall targetType="ai" targetId={creatorId} targetName={creatorName} compact />
         </FloatingCard>
@@ -829,7 +848,7 @@ export function CreatorAIInterface({
           },
         ]}
       >
-        {!embedded && !isStewardDesk && hiveProfile.data ? (
+        {!embedded && !isStewardDesk && !hideHeader && hiveProfile.data ? (
           <View style={[styles.hiveInfo, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={{ color: colors.muted, fontSize: 11 }}>
               Hive: {hiveProfile.data.hivePeers.length} peers ·{" "}
@@ -844,7 +863,7 @@ export function CreatorAIInterface({
         {isStewardDesk ? null : (
           <>
             <UsageAllowanceBanner creatorId={creatorId} creatorName={creatorName} />
-            <UsageTrackerDashboard creatorId={creatorId} compact />
+            {hideHeader ? null : <UsageTrackerDashboard creatorId={creatorId} compact />}
           </>
         )}
 
