@@ -384,7 +384,7 @@ export function VoiceChatInterface({
                 ) : (
                   <MarkdownMessage text={msg.text} color="#fff" fontSize={16} />
                 )}
-                <AiChatMessageMedia attachments={msg.attachments} />
+                <AiChatMessageMedia attachments={msg.attachments} text={msg.text} />
                 <Text
                   className={`text-xs mt-1 ${
                     msg.type === "user" ? "text-white/70" : "text-muted"

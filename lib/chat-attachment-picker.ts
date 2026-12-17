@@ -7,6 +7,7 @@ import {
 import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_COUNT,
+  CHAT_VIDEO_MAX_BYTES,
   type ChatMessageAttachmentPreview,
 } from "./chat-attachment-types";
 
@@ -17,7 +18,7 @@ export type PickedChatAttachment = ChatMessageAttachmentPreview & {
 export type ChatAttachmentSource = "camera" | "files";
 
 const FILE_ACCEPT =
-  "image/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf,.txt,.csv,.md,application/pdf,text/plain,text/csv";
+  "image/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf,.txt,.csv,.md,.mp4,.webm,.mov,.m4v,.doc,.docx,application/pdf,text/plain,text/csv,video/mp4,video/webm,video/quicktime";
 
 function decodedBytes(base64: string): number {
   const clean = base64.replace(/\s/g, "");
@@ -25,9 +26,11 @@ function decodedBytes(base64: string): number {
   return Math.floor((clean.length * 3) / 4) - padding;
 }
 
-function assertSize(bytes: number): void {
-  if (bytes > CHAT_ATTACHMENT_MAX_BYTES) {
-    throw new Error("File is too large (max 4 MB).");
+function assertSize(bytes: number, mimeType: string): void {
+  const video = mimeType.startsWith("video/");
+  const max = video ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
+  if (bytes > max) {
+    throw new Error(video ? "Video is too large (max 6 MB)." : "File is too large (max 4 MB).");
   }
 }
 
@@ -45,9 +48,9 @@ function finishAttachment(params: {
     if (isHeicAttachment(params.mimeType, params.fileName)) {
       throw new Error("This photo is HEIC. Retake it as a JPEG, or choose a JPEG from your library.");
     }
-    throw new Error("Use a photo, PDF, or text file.");
+    throw new Error("Use a photo, video, PDF, or document.");
   }
-  assertSize(decodedBytes(clean));
+  assertSize(decodedBytes(clean), mimeType);
   return {
     mimeType,
     base64: clean,
@@ -101,6 +104,9 @@ async function readWebFile(file: File): Promise<PickedChatAttachment> {
   }
 
   const named = normalizeChatAttachmentMime(file.type, file.name);
+  if ((file.type.startsWith("video/") || named?.startsWith("video/")) && file.size > CHAT_VIDEO_MAX_BYTES) {
+    throw new Error("Video is too large (max 6 MB).");
+  }
   const imageLike =
     file.type.startsWith("image/") ||
     named?.startsWith("image/") ||
@@ -122,9 +128,9 @@ async function readWebFile(file: File): Promise<PickedChatAttachment> {
   }
 
   if (!named) {
-    throw new Error("Use a photo, PDF, or text file.");
+    throw new Error("Use a photo, video, PDF, or document.");
   }
-  assertSize(file.size);
+  assertSize(file.size, named);
   const dataUrl = await readFileAsDataUrl(file);
   const comma = dataUrl.indexOf(",");
   const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
@@ -226,8 +232,8 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
   const choice = await new Promise<"photo" | "document" | null>((resolve) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Alert } = require("react-native") as typeof import("react-native");
-    Alert.alert("Attach a file", "Choose a photo or a document.", [
-      { text: "Photo library", onPress: () => resolve("photo") },
+    Alert.alert("Attach a file", "Choose a photo, video, or document.", [
+      { text: "Photo or video", onPress: () => resolve("photo") },
       { text: "Document", onPress: () => resolve("document") },
       { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
     ]);
@@ -240,7 +246,7 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
       throw new Error("Photo library permission is required.");
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
+      mediaTypes: ["images", "videos"],
       base64: true,
       quality: 0.7,
       allowsMultipleSelection: true,
@@ -262,7 +268,16 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
   }
 
   const doc = await DocumentPicker.getDocumentAsync({
-    type: ["application/pdf", "image/*", "text/plain", "text/csv", "public.plain-text"],
+    type: [
+      "application/pdf",
+      "image/*",
+      "video/*",
+      "text/plain",
+      "text/csv",
+      "public.plain-text",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
     multiple: true,
     copyToCacheDirectory: true,
   });
@@ -272,8 +287,10 @@ async function pickNative(source: ChatAttachmentSource): Promise<PickedChatAttac
   const picked: PickedChatAttachment[] = [];
   for (const asset of doc.assets.slice(0, CHAT_ATTACHMENT_MAX_COUNT)) {
     const file = new FileSystem.File(asset.uri);
-    if (file.exists && file.size > CHAT_ATTACHMENT_MAX_BYTES) {
-      throw new Error("File is too large (max 4 MB).");
+    const video = (asset.mimeType ?? "").startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(asset.name ?? "");
+    const max = video ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
+    if (file.exists && file.size > max) {
+      throw new Error(video ? "Video is too large (max 6 MB)." : "File is too large (max 4 MB).");
     }
     picked.push(
       await fromNativeAsset({

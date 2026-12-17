@@ -33,6 +33,7 @@ import { assertSectionEnabledForRequest } from "../_core/platform-section-guard"
 import { AFFILIATE_ASSOCIATE_ID, isAffiliateOnlyAi } from "../_core/affiliate-associate-ai";
 import {
   appendAiChatTurns,
+  clearAiChatThread,
   getOrCreateAiChatThread,
   listAiChatMessages,
   loadAiChatHistoryForModel,
@@ -233,6 +234,26 @@ export const aiCreatorChatRouter = router({
           };
         }
         return thread;
+      } catch (error) {
+        throw mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  clearThread: secureProcedure("aiCreators")
+    .input(z.object({ creatorId: creatorIdSchema }))
+    .mutation(async ({ input, ctx }) => {
+      assertCanAccessOwnerOpsClientAi({
+        creatorId: input.creatorId,
+        isPlatformOwner: ctx.isPlatformOwner,
+        userId: ctx.user.id,
+        userEmail: ctx.user.email,
+      });
+      assertUserCanUseAi(String(ctx.user.id), ctx.isPlatformOwner);
+      try {
+        return await clearAiChatThread({
+          userId: ctx.user.id,
+          creatorId: input.creatorId,
+        });
       } catch (error) {
         throw mapServiceErrorToTrpc(error);
       }

@@ -117,6 +117,8 @@ export type AiCreatorPanelProps = {
   overlapHeaderHeight?: number;
   /** Grow with the page scroll so text and talk sit below the chat, not clipped. */
   pageScroll?: boolean;
+  /** Conversation scrolls as its own page instead of inside a short box. */
+  scrollAsPage?: boolean;
 };
 
 const LEARN_LEVELS: LearnLevel[] = ["beginner", "intermediate", "advanced"];
@@ -138,6 +140,7 @@ export function AiCreatorPanel({
   initialSurface,
   overlapHeaderHeight,
   pageScroll = false,
+  scrollAsPage = false,
 }: AiCreatorPanelProps) {
   const colors = useColors();
   const router = useRouter();
@@ -201,7 +204,7 @@ export function AiCreatorPanel({
             />
           </TabPageScroll>
         ) : (
-          <LanguageAIInterface pageScroll={pageScroll} reserveTabBar={embedded ?? hideChatHeader} />
+          <LanguageAIInterface pageScroll={pageScroll} scrollAsPage={scrollAsPage} reserveTabBar={embedded ?? hideChatHeader} />
         )}
       </View>
     );
@@ -270,6 +273,7 @@ export function AiCreatorPanel({
           hideHeader={hideChatHeader}
           embedded={embedded ?? hideChatHeader}
           pageScroll={pageScroll}
+          scrollAsPage={scrollAsPage}
           overlapHeaderHeight={overlapHeaderHeight}
         />
         </View>
@@ -685,7 +689,7 @@ export function AiLearnSurface({
             ) : (
               <MarkdownMessage text={msg.text} color="#fff" fontSize={14} />
             )}
-            <AiChatMessageMedia attachments={msg.attachments} />
+            <AiChatMessageMedia attachments={msg.attachments} text={msg.text} />
           </View>
         ))}
       </View>

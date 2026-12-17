@@ -7,6 +7,7 @@ vi.mock("react-native", () => ({
 }));
 
 import { chatAttachmentSchema } from "../server/_core/chat-attachment-service";
+import { chatAttachmentGoesToModel } from "../lib/chat-attachment-types";
 import { pickChatAttachments } from "../lib/chat-attachment-picker";
 
 type Listener = () => void;
@@ -171,7 +172,7 @@ describe("chat attachment picker", () => {
     await expect(pending).resolves.toEqual([]);
   });
 
-  it("refuses a Word document the model cannot read", async () => {
+  it("keeps a Word document on screen without sending it to the model as a photo", async () => {
     const dom = installDocument();
     const pending = pickChatAttachments("files");
     const chooser = dom.last();
@@ -181,7 +182,9 @@ describe("chat attachment picker", () => {
       }),
     ];
     chooser.fire("change");
-    await expect(pending).rejects.toThrow(/photo, PDF, or text file/);
+    const picked = await pending;
+    expect(picked[0]?.fileName).toBe("notes.docx");
+    expect(chatAttachmentGoesToModel(picked[0]?.mimeType ?? "")).toBe(false);
   });
 
   it("shows the camera and file buttons on every AI chat", () => {

@@ -90,6 +90,7 @@ export default function AiSpecialistChatPage() {
           hideChatHeader
           embedded={false}
           pageScroll={false}
+          scrollAsPage
           welcomeMessage={
             creator ? `Hi! I'm ${creator.name}. ${creator.mission} Ask me anything in my area — any language.` : undefined
           }

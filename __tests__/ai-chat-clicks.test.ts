@@ -25,6 +25,12 @@ describe("AI texting clicks", () => {
     expect(chatPage).toContain("buildAiChatDisclosure");
     expect(chatPage).toContain("You are talking to an AI");
     expect(chat).toContain('testID="ai-chat-send"');
+    expect(chat).toContain("ChatRecoveryBar");
+    const recovery = readFileSync("components/chat-recovery-bar.tsx", "utf8");
+    expect(recovery).toContain('testID="ai-sign-in-again"');
+    expect(recovery).toContain('testID="ai-chat-retry"');
+    expect(recovery).toContain('testID="ai-chat-history"');
+    expect(recovery).toContain('testID="ai-chat-clear"');
     const rail = chat.slice(chat.indexOf("styles.toolRail"), chat.indexOf("styles.writingColumn"));
     expect(rail.indexOf("VoicePromptMicButton")).toBeLessThan(rail.indexOf('testID="ai-chat-send"'));
     expect(rail.indexOf('testID="ai-chat-send"')).toBeLessThan(rail.indexOf("accessibilityLabel=\"Paint\""));

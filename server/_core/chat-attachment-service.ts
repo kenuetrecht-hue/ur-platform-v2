@@ -8,6 +8,7 @@ import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_COUNT,
   CHAT_ATTACHMENT_MIME_TYPES,
+  CHAT_VIDEO_MAX_BYTES,
   type ChatAttachmentInput,
   type ChatAttachmentMimeType,
 } from "../../lib/chat-attachment-types";
@@ -28,7 +29,7 @@ function estimateDecodedBytes(base64: string): number {
 
 export const chatAttachmentSchema = z.object({
   mimeType: z.string().trim().min(3).max(64),
-  base64: z.string().min(4).max(6_000_000),
+  base64: z.string().min(4).max(9_000_000),
   fileName: z.string().trim().max(120).optional(),
 });
 
@@ -69,15 +70,24 @@ export function sanitizeChatAttachments(
     if (!mimeType || !allowed.has(mimeType)) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: "Unsupported attachment type. Use a photo, PDF, or text file.",
+        message: "Unsupported attachment type. Use a photo, video, PDF, or document.",
       });
     }
 
     const bytes = estimateDecodedBytes(normalized);
-    if (bytes <= 0 || bytes > CHAT_ATTACHMENT_MAX_BYTES) {
+    const maxBytes = mimeType.startsWith("video/") ? CHAT_VIDEO_MAX_BYTES : CHAT_ATTACHMENT_MAX_BYTES;
+    if (bytes <= 0 || bytes > maxBytes) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `Each attachment must be under ${Math.round(CHAT_ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB.`,
+        message: mimeType.startsWith("video/")
+          ? "Each video must be under 6 MB. For a longer film, paste a YouTube or mp4 link."
+          : `Each photo or document must be under ${Math.round(CHAT_ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB.`,
+      });
+    }
+    if (mimeType.startsWith("video/") && out.some((file) => file.mimeType.startsWith("video/"))) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Send one video at a time.",
       });
     }
 

@@ -100,7 +100,7 @@ export function ChatAttachButtons({
         <Text style={{ fontSize: 18 }}>📷</Text>
       </Pressable>
       <Pressable
-        accessibilityLabel="Attach a file"
+        accessibilityLabel="Attach a photo, video, or document"
         disabled={disabled || full}
         onPress={() => void add("files")}
         style={style}

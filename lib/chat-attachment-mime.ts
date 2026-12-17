@@ -24,6 +24,11 @@ export function normalizeChatAttachmentMime(
   if (ext === "pdf") return "application/pdf";
   if (ext === "txt" || ext === "md" || ext === "text") return "text/plain";
   if (ext === "csv" || ext === "tsv") return "text/csv";
+  if (ext === "mp4" || ext === "m4v") return "video/mp4";
+  if (ext === "webm") return "video/webm";
+  if (ext === "mov") return "video/quicktime";
+  if (ext === "doc") return "application/msword";
+  if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   return null;
 }
 
@@ -35,6 +40,7 @@ export function sniffChatAttachmentMime(base64: string): ChatAttachmentMimeType 
   if (head.startsWith("R0lGOD")) return "image/gif";
   if (head.startsWith("UklGR")) return "image/webp";
   if (head.startsWith("JVBER")) return "application/pdf";
+  if (head.includes("ZnR5cA")) return "video/mp4";
   return null;
 }
 

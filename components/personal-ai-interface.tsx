@@ -28,8 +28,12 @@ import {
   type PickedChatAttachment,
 } from "@/lib/chat-attachment-picker";
 import type { ChatMessageAttachmentPreview } from "@/lib/chat-attachment-types";
-import { CHAT_PHOTO_LOOK_MESSAGE, CHAT_PHOTO_SIGN_IN_MESSAGE, plainChatError } from "@/lib/chat-photo-send";
+import { CHAT_PHOTO_LOOK_MESSAGE, CHAT_PHOTO_SIGN_IN_MESSAGE } from "@/lib/chat-photo-send";
 import { refreshChatAccessToken } from "@/lib/refresh-chat-session";
+import { plainAiSendFailure } from "@/lib/chat-send-notice";
+import { ChatRecoveryBar } from "@/components/chat-recovery-bar";
+import { ChatTextSizeBar, useChatReadingSize } from "@/components/chat-text-size-bar";
+import { CHAT_READING_COMPOSER_HEIGHT } from "@/lib/chat-reading-size";
 import { markdownToSpeech } from "@/lib/safe-markdown";
 import { mergeUnsavedChatTail } from "@/lib/merge-unsaved-chat-tail";
 import { ComposerDock } from "@/components/composer-dock";
@@ -78,6 +82,12 @@ export function PersonalAIInterface({
   const [attachNote, setAttachNote] = useState<string | null>(null);
   const [textFocusNonce, setTextFocusNonce] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [sendStatus, setSendStatus] = useState<string | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [pinReading, setPinReading] = useState(false);
+  const readingSize = useChatReadingSize();
+  const readingLayout =
+    (pinReading || loading || messages.some((message) => message.role === "user")) && !composerFocused;
   const loadingRef = useRef(false);
   const hadExchangeRef = useRef(false);
   useConversationEndNotice(creatorId, hadExchangeRef);
@@ -132,6 +142,8 @@ export function PersonalAIInterface({
       const attachmentsToSend = options?.withAttachments === false ? [] : pendingAttachments;
       const userMessage = rawText.trim().slice(0, 2000);
       if ((!userMessage && attachmentsToSend.length === 0) || loading) return;
+      setPinReading(true);
+      setComposerFocused(false);
       const displayText = chatAttachmentCaption(attachmentsToSend, userMessage);
       const messageForApi = userMessage || CHAT_PHOTO_LOOK_MESSAGE;
 
@@ -166,18 +178,23 @@ export function PersonalAIInterface({
         return;
       }
 
+      const signedIn = await refreshChatAccessToken();
+      if (!signedIn) {
+        if (clearedInput) setInputText(rawText.slice(0, 2000));
+        setSendStatus(
+          attachmentsToSend.length > 0
+            ? CHAT_PHOTO_SIGN_IN_MESSAGE
+            : "Your sign-in expired. Sign in again, then press Send. Your question stays in the box.",
+        );
+        loadingRef.current = false;
+        setLoading(false);
+        return;
+      }
       if (attachmentsToSend.length > 0) {
-        const signedIn = await refreshChatAccessToken();
-        if (!signedIn) {
-          if (clearedInput) setInputText(rawText.slice(0, 2000));
-          setAttachNote(CHAT_PHOTO_SIGN_IN_MESSAGE);
-          loadingRef.current = false;
-          setLoading(false);
-          return;
-        }
         setPendingAttachments([]);
         setAttachNote(null);
       }
+      setSendStatus(null);
       hadExchangeRef.current = true;
       setMessages((prev) => [
         ...prev,
@@ -243,8 +260,8 @@ export function PersonalAIInterface({
         }
       } catch (error) {
         if (attachmentsToSend.length > 0) setPendingAttachments(attachmentsToSend);
-        const message = plainChatError(error, "Sorry, I encountered an error. Please try again.");
-        setMessages((prev) => [...prev, { role: "ai", text: message }]);
+        if (clearedInput) setInputText(rawText.slice(0, 2000));
+        setSendStatus(plainAiSendFailure(error));
       } finally {
         loadingRef.current = false;
         setLoading(false);
@@ -321,12 +338,20 @@ export function PersonalAIInterface({
         <Text style={styles.headerSubtitle}>Your multilingual AI content assistant</Text>
       </View>
 
+      <ChatTextSizeBar
+        onSmaller={readingSize.smaller}
+        onBigger={readingSize.bigger}
+        canSmaller={readingSize.canSmaller}
+        canBigger={readingSize.canBigger}
+      />
       <ScrollView
         ref={scrollViewRef}
-        style={styles.messagesScroll}
-        contentContainerStyle={styles.messagesContent}
+        {...(Platform.OS === "web" ? { className: "ur-page-scroll ur-chat-page" } : null)}
+        style={[styles.messagesScroll, { flex: 1, minHeight: 0 }]}
+        contentContainerStyle={[styles.messagesContent, readingLayout && { flexGrow: 1 }]}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
       >
         {loading ? (
           <View style={styles.messageRowAi}>
@@ -365,14 +390,16 @@ export function PersonalAIInterface({
                       borderColor: colors.border,
                       borderWidth: 1,
                     },
+                readingLayout && { maxWidth: "100%", alignSelf: "stretch" },
+                readingLayout && idx === 0 && { flexGrow: 1, minHeight: 220 },
               ]}
             >
               {msg.role === "ai" ? (
-                <SpokenReplyText text={msg.text} color={colors.foreground} fontSize={15} />
+                <SpokenReplyText text={msg.text} color={colors.foreground} fontSize={readingSize.fontSize} />
               ) : (
-                <MarkdownMessage text={msg.text} color="#fff" fontSize={15} />
+                <MarkdownMessage text={msg.text} color="#fff" fontSize={readingSize.fontSize} />
               )}
-              <AiChatMessageMedia attachments={msg.attachments} />
+              <AiChatMessageMedia attachments={msg.attachments} text={msg.text} />
             </View>
           </View>
         ))}
@@ -411,6 +438,24 @@ export function PersonalAIInterface({
         </View>
       ) : null}
 
+      <ChatRecoveryBar
+        creatorId={creatorId}
+        creatorName={deskName}
+        status={loading ? (sendStatus ?? "Working on your question…") : sendStatus}
+        loading={loading}
+        messages={messages.map((message, index) => ({
+          id: message.id ?? `personal-${index}`,
+          role: message.role,
+          text: message.text,
+        }))}
+        onRetry={() => void sendChatMessage(inputText)}
+        onStatus={setSendStatus}
+        onCleared={() => {
+          setPinReading(false);
+          setMessages([{ role: "ai", text: defaultWelcome }]);
+          void refetchChatThread();
+        }}
+      />
       <ComposerDock>
         <Text style={[styles.inputHint, { color: colors.muted }]}>
           Text or tap Talk (🎤). Mic uses your text pass. After a reply, tap Hear — that uses Talk Time.
@@ -489,12 +534,15 @@ export function PersonalAIInterface({
           }
         >
           <ChatComposerInput
+            frameHeight={readingLayout ? CHAT_READING_COMPOSER_HEIGHT : undefined}
+            rows={readingLayout ? 3 : undefined}
             style={[
               styles.textInput,
               {
                 backgroundColor: colors.background,
                 borderColor: colors.border,
                 color: colors.foreground,
+                fontSize: readingSize.fontSize,
               },
             ]}
             placeholder="Tell me what you need..."
@@ -502,14 +550,18 @@ export function PersonalAIInterface({
             value={inputText}
             onChangeText={setInputText}
             focusNonce={textFocusNonce}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => setComposerFocused(false)}
             maxLength={2000}
             editable={!loading}
             onSubmitEditing={handleSendMessage}
           />
         </ChatSideComposer>
-        <Text style={[styles.inputHint, { color: colors.muted }]}>
-          Gemini 1.5 Flash · understands 100+ languages
-        </Text>
+        {readingLayout ? null : (
+          <Text style={[styles.inputHint, { color: colors.muted }]}>
+            Gemini 1.5 Flash · understands 100+ languages
+          </Text>
+        )}
         <Pressable
           onPress={() => void handleVoiceReply()}
           disabled={voiceMutation.isPending || buyVoice.isPending}

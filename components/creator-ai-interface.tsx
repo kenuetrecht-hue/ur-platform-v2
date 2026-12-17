@@ -41,6 +41,9 @@ import { isTalkTimeLowBalance } from "@/lib/ai-talk-time-policy";
 import type { ChatMessageAttachmentPreview, ChatSearchCitation } from "@/lib/chat-attachment-types";
 import { CHAT_PHOTO_LOOK_MESSAGE, CHAT_PHOTO_SIGN_IN_MESSAGE } from "@/lib/chat-photo-send";
 import { refreshChatAccessToken } from "@/lib/refresh-chat-session";
+import { ChatRecoveryBar } from "@/components/chat-recovery-bar";
+import { ChatTextSizeBar, useChatReadingSize } from "@/components/chat-text-size-bar";
+import { CHAT_READING_COMPOSER_HEIGHT } from "@/lib/chat-reading-size";
 import { AiChatSearchCitations } from "@/components/ai-chat-search-citations";
 import { newestConversationFirst } from "@/lib/chat-newest-first";
 import { mergeUnsavedChatTail } from "@/lib/merge-unsaved-chat-tail";
@@ -89,6 +92,8 @@ export type CreatorAIInterfaceProps = {
   overlapHeaderHeight?: number;
   /** Sit in the page scroll so the text box and talk controls are reachable. */
   pageScroll?: boolean;
+  /** The conversation is the page. Scroll the whole page, not a short box. */
+  scrollAsPage?: boolean;
   /**
    * When set, this decides whether every reply is spoken.
    * Omit it and the usual talk-time rule applies.
@@ -110,6 +115,7 @@ export function CreatorAIInterface({
   embedded = false,
   overlapHeaderHeight,
   pageScroll = false,
+  scrollAsPage = false,
   speakReplies,
   toolRail = "left",
 }: CreatorAIInterfaceProps) {
@@ -233,28 +239,16 @@ export function CreatorAIInterface({
         ? error.message
         : fromTrpc || "Unknown error";
     if (/fetch|network|failed to connect|ECONNREFUSED/i.test(raw)) {
-      return (
-        `Cannot reach the API at ${getApiBaseUrl() || "(not configured)"}. ` +
-        `Stop other dev servers, run node scripts/free-dev-ports.mjs, then pnpm dev. ` +
-        `The API must listen on port 3000.`
-      );
+      return "The website could not be reached. Your question stays in the box. Press Try again.";
     }
     if (/unexpected error occurred|upstream service error/i.test(raw)) {
-      return (
-        "The AI server hit an error (often a Gemini model or API key issue). " +
-        "Check the terminal running pnpm dev for [google-ai] logs, then reload the app."
-      );
+      return "The AI service hit an error. Your question stays in the box. Press Try again.";
     }
     if (/rate limit|429|quota/i.test(raw)) {
-      return (
-        "Gemini free-tier quota reached. Wait 2 minutes, check https://ai.dev/rate-limit, or create a new API key at https://aistudio.google.com/apikey"
-      );
+      return "The AI is busy right now. Wait a minute, then press Try again.";
     }
     if (/invalid|api key/i.test(raw)) {
-      return (
-        "Gemini API key is invalid. Create a key at https://aistudio.google.com/apikey, " +
-        "update CONTENTMATE_GEMINI_API_KEY in .env, save, then restart pnpm dev."
-      );
+      return "The AI service is not ready. Wait a minute, then press Try again.";
     }
     if (/please login|\b10001\b|unauthorized|sign in again|jwt|token is expired/i.test(raw)) {
       return "Your sign-in expired. Sign in again, then press Send. Your question stays in the box.";
@@ -339,6 +333,12 @@ export function CreatorAIInterface({
   }, [creatorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [sendStatus, setSendStatus] = useState<string | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [pinReading, setPinReading] = useState(false);
+  const [historyOnPage, setHistoryOnPage] = useState(false);
+  const readingSize = useChatReadingSize();
+  const answerOnScreen = pinReading || loading || messages.some((message) => message.role === "user");
+  const readingLayout = answerOnScreen && !composerFocused;
 
   const { ref: scrollViewRef, scrollToNewest: scrollToBottom } = useScrollChatToNewest(
     messages.length + (loading ? 1 : 0),
@@ -353,6 +353,8 @@ export function CreatorAIInterface({
       const userMessage = rawText.trim().slice(0, chatMessageMax);
       const attachmentsToSend = attachmentOverride ?? pendingAttachments;
       if ((!userMessage && attachmentsToSend.length === 0) || loading) return;
+      setPinReading(true);
+      setComposerFocused(false);
 
       const displayText =
         userMessage ||
@@ -816,8 +818,7 @@ export function CreatorAIInterface({
           ]}
         >
           <Text style={{ color: colors.error, fontSize: 11, lineHeight: 16, textAlign: "center" }}>
-            API offline — chat cannot send. Run node scripts/free-dev-ports.mjs then pnpm dev. Expected:{" "}
-            {getApiBaseUrl() || "set EXPO_PUBLIC_API_BASE_URL in .env"}
+            The website is offline, so chat cannot send. Try again in a minute.
           </Text>
         </View>
       ) : null}
@@ -830,8 +831,7 @@ export function CreatorAIInterface({
           ]}
         >
           <Text style={{ color: colors.error, fontSize: 11, lineHeight: 16, textAlign: "center" }}>
-            {aiHint ??
-              "Gemini AI key invalid. Get a key at aistudio.google.com/apikey, update .env, restart pnpm dev."}
+            {aiHint ?? "The AI service is not ready. Try again in a minute."}
           </Text>
         </View>
       ) : null}
@@ -860,7 +860,7 @@ export function CreatorAIInterface({
           </View>
         ) : null}
 
-        {isStewardDesk ? null : (
+        {isStewardDesk || (readingLayout && hideHeader) ? null : (
           <>
             <UsageAllowanceBanner creatorId={creatorId} creatorName={creatorName} />
             {hideHeader ? null : <UsageTrackerDashboard creatorId={creatorId} compact />}
@@ -998,11 +998,24 @@ export function CreatorAIInterface({
 
         {showChatPane ? (
         <>
+        <ChatTextSizeBar
+          onSmaller={readingSize.smaller}
+          onBigger={readingSize.bigger}
+          canSmaller={readingSize.canSmaller}
+          canBigger={readingSize.canBigger}
+        />
         <ScrollView
           ref={scrollViewRef}
-          style={[styles.messages, pageScroll && styles.messagesPage]}
+          {...(Platform.OS === "web" && scrollAsPage ? { className: "ur-page-scroll ur-chat-page" } : null)}
+          style={[
+            styles.messages,
+            scrollAsPage && styles.messagesPageArea,
+            !scrollAsPage && pageScroll && !readingLayout && styles.messagesPage,
+            readingLayout && styles.messagesReading,
+          ]}
           contentContainerStyle={[
             styles.messagesContent,
+            (readingLayout || scrollAsPage) && styles.messagesContentReading,
             { paddingBottom: 16 + overlap.scrollPaddingBottom },
           ]}
           keyboardShouldPersistTaps="handled"
@@ -1010,6 +1023,26 @@ export function CreatorAIInterface({
           nestedScrollEnabled
           showsVerticalScrollIndicator
         >
+          {scrollAsPage && historyOnPage ? (
+            <View testID="ai-chat-history-list" style={styles.pageHistory}>
+              {messages.filter((message) => message.role === "user" || message.role === "ai").length === 0 ? (
+                <Text style={{ color: LETTERING_ON_WHITE, fontSize: readingSize.fontSize, lineHeight: Math.round(readingSize.fontSize * 1.45) }}>
+                  No saved messages yet.
+                </Text>
+              ) : (
+                messages
+                  .filter((message) => message.role === "user" || message.role === "ai")
+                  .map((message) => (
+                    <Text
+                      key={`page-history-${message.id}`}
+                      style={{ color: LETTERING_ON_WHITE, fontSize: readingSize.fontSize, lineHeight: Math.round(readingSize.fontSize * 1.45), paddingVertical: 6 }}
+                    >
+                      {message.role === "user" ? "You" : creatorName}: {message.text}
+                    </Text>
+                  ))
+              )}
+            </View>
+          ) : null}
           {loading ? (
             <View style={styles.typingRow}>
               <ActivityIndicator color={colors.primary} />
@@ -1018,7 +1051,7 @@ export function CreatorAIInterface({
               </Text>
             </View>
           ) : null}
-          {newestConversationFirst(messages).map((msg) => (
+          {newestConversationFirst(messages).map((msg, index) => (
             <View
               key={msg.id}
               style={[
@@ -1026,16 +1059,19 @@ export function CreatorAIInterface({
                 msg.role === "user"
                   ? [styles.userBubble, { backgroundColor: colors.primary }]
                   : [styles.aiBubble, { backgroundColor: "#FFFFFF", borderColor: colors.border }],
+                (readingLayout || scrollAsPage) && styles.bubbleReading,
+                (readingLayout || scrollAsPage) && index === 0 && styles.bubbleReadingLead,
               ]}
             >
               {msg.role === "ai" ? (
-                <SpokenReplyText text={msg.text} color={LETTERING_ON_WHITE} fontSize={15} />
+                <SpokenReplyText text={msg.text} color={LETTERING_ON_WHITE} fontSize={readingSize.fontSize} />
               ) : (
-                <MarkdownMessage text={msg.text} color="#fff" fontSize={15} />
+                <MarkdownMessage text={msg.text} color="#fff" fontSize={readingSize.fontSize} />
               )}
               <AiChatMessageMedia
                 attachments={msg.attachments}
                 generatedImageUrl={msg.generatedImageUrl}
+                text={msg.text}
               />
               {msg.role === "ai" && msg.searchCitations?.length ? (
                 <AiChatSearchCitations citations={msg.searchCitations} />
@@ -1061,8 +1097,8 @@ export function CreatorAIInterface({
             }
           />
 
-          <ChatComposerActionRow webClassName={toolRail === "left" ? "ur-chat-composer-rail" : undefined}>
-            {toolRail === "left" ? (
+          <ChatComposerActionRow webClassName={toolRail === "left" && !readingLayout ? "ur-chat-composer-rail" : undefined}>
+            {toolRail === "left" && !readingLayout ? (
               <View style={styles.toolRail}>
                 <ChatAttachButtons
                   disabled={loading}
@@ -1225,11 +1261,11 @@ export function CreatorAIInterface({
             ) : null}
               </>
             )}
-            <View style={toolRail === "left" ? styles.writingColumn : styles.inlineWriting}>
+            <View style={toolRail === "left" && !readingLayout ? styles.writingColumn : styles.inlineWriting}>
             <ChatComposerInput
-              frameHeight={ownerOpsChat ? 240 : undefined}
-              rows={ownerOpsChat ? 10 : undefined}
-              webClassName={ownerOpsChat ? "ur-chat-composer-owner" : undefined}
+              frameHeight={scrollAsPage ? undefined : readingLayout ? CHAT_READING_COMPOSER_HEIGHT : ownerOpsChat ? 240 : undefined}
+              rows={scrollAsPage ? undefined : readingLayout ? 3 : ownerOpsChat ? 10 : undefined}
+              webClassName={scrollAsPage ? "ur-chat-composer-page" : ownerOpsChat ? "ur-chat-composer-owner" : undefined}
               style={[
                 styles.input,
                 ownerOpsChat ? styles.inputOwner : null,
@@ -1237,6 +1273,7 @@ export function CreatorAIInterface({
                   color: LETTERING_ON_WHITE,
                   backgroundColor: "#FFFFFF",
                   borderColor: "#E0E7FF",
+                  fontSize: readingSize.fontSize,
                 },
               ]}
               placeholder="Type, or tap 🎤 and speak any language…"
@@ -1246,6 +1283,7 @@ export function CreatorAIInterface({
               focusNonce={textFocusNonce}
               maxLength={chatMessageMax}
               onFocus={() => {
+                setComposerFocused(true);
                 if (Platform.OS !== "web") return;
                 requestAnimationFrame(() => {
                   const el = typeof document !== "undefined" ? document.activeElement : null;
@@ -1254,6 +1292,7 @@ export function CreatorAIInterface({
                   }
                 });
               }}
+              onBlur={() => setComposerFocused(false)}
               onSubmitEditing={() => {
                 if ((inputText.trim() || pendingAttachments.length > 0) && !loading) {
                   void sendChatMessage(inputText);
@@ -1264,36 +1303,31 @@ export function CreatorAIInterface({
           </ChatComposerActionRow>
           {speechHint ? (
             <Text style={{ color: LETTERING_ON_WHITE, fontSize: 11, paddingTop: ownerOpsChat ? 2 : 6 }}>{speechHint}</Text>
-          ) : (
+          ) : readingLayout ? null : (
             <Text style={{ color: LETTERING_ON_WHITE, fontSize: 11, paddingTop: ownerOpsChat ? 2 : 6 }}>
               Talk (mic) uses your text pass — 1 message to print, 1 to send. Hear uses Talk Time, not the $24.99 pass.
             </Text>
           )}
 
-          {loading || sendStatus ? (
-            <View
-              style={[
-                styles.sendStatus,
-                {
-                  backgroundColor: loading ? `${colors.primary}18` : `${colors.error}18`,
-                  borderColor: loading ? colors.primary : colors.error,
-                },
-              ]}
-            >
-              {loading ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-              <Text
-                style={{
-                  flex: 1,
-                  color: loading ? colors.primary : colors.error,
-                  fontSize: 13,
-                  lineHeight: 18,
-                  fontWeight: loading ? "700" : "500",
-                }}
-              >
-                {sendStatus ?? "Working on your question…"}
-              </Text>
-            </View>
-          ) : null}
+          <ChatRecoveryBar
+            creatorId={creatorId}
+            creatorName={creatorName}
+            historyOnPage={scrollAsPage}
+            onHistoryOpen={setHistoryOnPage}
+            status={loading ? (sendStatus ?? "Working on your question…") : sendStatus}
+            loading={loading}
+            messages={messages}
+            onRetry={() => void sendChatMessage(inputText)}
+            onStatus={setSendStatus}
+            onCleared={() => {
+              const welcome =
+                welcomeMessage ??
+                `Hi! I'm ${creatorName}. I understand any language — ask me anything in my area of expertise.`;
+              setMessages([makeMessage("ai", welcome)]);
+              setPinReading(false);
+              void refetchChatThread();
+            }}
+          />
 
           <View style={{ paddingHorizontal: 4, paddingBottom: ownerOpsChat ? 2 : 6, gap: ownerOpsChat ? 4 : 6 }}>
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -1367,7 +1401,7 @@ export function CreatorAIInterface({
 
           {embedded && apiReachable === false ? (
             <Text style={{ color: colors.error, fontSize: 11, paddingHorizontal: 4, paddingBottom: 6 }}>
-              API offline — run pnpm dev on your PC
+              The website is offline, so chat cannot send.
             </Text>
           ) : null}
 
@@ -1545,7 +1579,13 @@ const styles = StyleSheet.create({
   closePlaceholder: { width: 28 },
   messages: { flex: 1, minHeight: 0 },
   messagesPage: { flexGrow: 0, flexShrink: 0, minHeight: 180, maxHeight: 280 },
+  messagesReading: { flex: 1, minHeight: 0 },
+  messagesPageArea: { flex: 1, minHeight: 0, maxHeight: undefined },
+  pageHistory: { alignSelf: "stretch", width: "100%", paddingBottom: 8 },
   messagesContent: { padding: 12, paddingBottom: 16, gap: 10 },
+  messagesContentReading: { flexGrow: 1 },
+  bubbleReading: { maxWidth: "100%", alignSelf: "stretch" },
+  bubbleReadingLead: { flexGrow: 1, minHeight: 220 },
   typingRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   bubble: { maxWidth: "88%", borderRadius: 16, padding: 12 },
   userBubble: { alignSelf: "flex-end" },

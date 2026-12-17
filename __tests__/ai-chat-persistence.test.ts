@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   appendAiChatTurns,
+  clearAiChatThread,
   getOrCreateAiChatThread,
   listAiChatMessages,
   loadAiChatHistoryForModel,
@@ -125,5 +126,28 @@ describe("ai-chat-persistence-service (in-memory fallback)", () => {
 
     const thread = await listAiChatMessages({ userId: 15, creatorId: "platform-business-steward-ai" });
     expect(thread?.messages.at(-1)?.content).toBe(spoken);
+  });
+
+  it("clears one person's thread and leaves the other person's chat alone", async () => {
+    await appendAiChatTurns({
+      userId: 7,
+      creatorId: "ai-robotics-001",
+      turns: [
+        { role: "user", content: "Teach me the basics" },
+        { role: "assistant", content: "Start with safety." },
+      ],
+    });
+    await appendAiChatTurns({
+      userId: 8,
+      creatorId: "ai-robotics-001",
+      turns: [{ role: "user", content: "Leave mine" }, { role: "assistant", content: "Still here" }],
+    });
+
+    const cleared = await clearAiChatThread({ userId: 7, creatorId: "ai-robotics-001" });
+    expect(cleared.cleared).toBe(true);
+    const mine = await listAiChatMessages({ userId: 7, creatorId: "ai-robotics-001" });
+    const theirs = await listAiChatMessages({ userId: 8, creatorId: "ai-robotics-001" });
+    expect(mine?.messages).toHaveLength(0);
+    expect(theirs?.messages[0]?.content).toBe("Leave mine");
   });
 });

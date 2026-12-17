@@ -68,6 +68,7 @@ export default function OwnerOpsAiChatPage() {
           hideHeader
           embedded={false}
           pageScroll={false}
+          scrollAsPage
           speakReplies
           toolRail="left"
           welcomeMessage={welcomeFor(creatorId, creator.name)}

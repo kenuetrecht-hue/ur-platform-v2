@@ -307,6 +307,39 @@ export async function assertAiChatThreadOwned(params: {
   }
 }
 
+/** Erase one person's thread with one AI. Other people and other AIs stay. */
+export async function clearAiChatThread(params: {
+  userId: number;
+  creatorId: string;
+}): Promise<{ cleared: boolean }> {
+  const dbResult = await runWithDb(async (db) => {
+    const threadRow = await db
+      .select()
+      .from(aiChatThreads)
+      .where(and(eq(aiChatThreads.userId, params.userId), eq(aiChatThreads.creatorId, params.creatorId)))
+      .limit(1);
+    const thread = threadRow[0];
+    if (!thread) return { cleared: false };
+    await db.delete(aiChatMessages).where(eq(aiChatMessages.threadId, thread.id));
+    const now = new Date();
+    await db.update(aiChatThreads).set({ updatedAt: now }).where(eq(aiChatThreads.id, thread.id));
+    return { cleared: true };
+  });
+
+  const mem = memThreadsByKey.get(threadKey(params.userId, params.creatorId));
+  if (dbResult !== "unavailable") {
+    if (mem) {
+      mem.messages = [];
+      mem.updatedAt = new Date();
+    }
+    return dbResult;
+  }
+  if (!mem) return { cleared: false };
+  mem.messages = [];
+  mem.updatedAt = new Date();
+  return { cleared: true };
+}
+
 export function _resetAiChatPersistenceForTests(): void {
   memThreadsByKey.clear();
 }

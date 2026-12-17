@@ -342,7 +342,7 @@ export function GameForgeLearnPanel({
             ) : (
               <MarkdownMessage text={msg.text} color="#fff" fontSize={14} />
             )}
-            <AiChatMessageMedia attachments={msg.attachments} />
+            <AiChatMessageMedia attachments={msg.attachments} text={msg.text} />
           </View>
         ))}
         {loading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 8 }} /> : null}

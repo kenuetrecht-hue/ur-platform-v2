@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
@@ -30,8 +31,12 @@ import {
   type PickedChatAttachment,
 } from "@/lib/chat-attachment-picker";
 import type { ChatMessageAttachmentPreview } from "@/lib/chat-attachment-types";
-import { CHAT_PHOTO_LOOK_MESSAGE, CHAT_PHOTO_SIGN_IN_MESSAGE, plainChatError } from "@/lib/chat-photo-send";
+import { CHAT_PHOTO_LOOK_MESSAGE, CHAT_PHOTO_SIGN_IN_MESSAGE } from "@/lib/chat-photo-send";
 import { refreshChatAccessToken } from "@/lib/refresh-chat-session";
+import { plainAiSendFailure } from "@/lib/chat-send-notice";
+import { ChatRecoveryBar } from "@/components/chat-recovery-bar";
+import { ChatTextSizeBar, useChatReadingSize } from "@/components/chat-text-size-bar";
+import { CHAT_READING_COMPOSER_HEIGHT } from "@/lib/chat-reading-size";
 import { markdownToSpeech } from "@/lib/safe-markdown";
 import { mergeUnsavedChatTail } from "@/lib/merge-unsaved-chat-tail";
 import { ComposerDock } from "@/components/composer-dock";
@@ -55,6 +60,8 @@ interface ChatMessage {
 interface LanguageAIInterfaceProps {
   onClose?: () => void;
   pageScroll?: boolean;
+  /** The conversation is the page. Scroll the whole page, not a short box. */
+  scrollAsPage?: boolean;
   /** When false, the mic and Send sit on this screen instead of above the tab bar. */
   reserveTabBar?: boolean;
 }
@@ -74,7 +81,7 @@ const POPULAR_LANGUAGES = [
 
 const LEARN_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 
-export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar = true }: LanguageAIInterfaceProps) {
+export function LanguageAIInterface({ onClose, pageScroll = false, scrollAsPage = false, reserveTabBar = true }: LanguageAIInterfaceProps) {
   const colors = useColors();
   const overlap = useOverlapInsets({
     reserveTabBar,
@@ -106,6 +113,13 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
   const [speechHint, setSpeechHint] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sendStatus, setSendStatus] = useState<string | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [pinReading, setPinReading] = useState(false);
+  const [historyOnPage, setHistoryOnPage] = useState(false);
+  const readingSize = useChatReadingSize();
+  const readingLayout =
+    (pinReading || loading || messages.some((message) => message.role === "user")) && !composerFocused;
   const loadingRef = useRef(false);
   const hadExchangeRef = useRef(false);
   useConversationEndNotice("linguamate", hadExchangeRef);
@@ -167,6 +181,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
       const attachmentsToSend = options?.withAttachments === false ? [] : pendingAttachments;
       const userMessage = rawText.trim().slice(0, languageMessageMax);
       if ((!userMessage && attachmentsToSend.length === 0) || loading || !canChat) return;
+      setPinReading(true);
+      setComposerFocused(false);
       const displayText = chatAttachmentCaption(attachmentsToSend, userMessage);
       const messageForApi = userMessage || CHAT_PHOTO_LOOK_MESSAGE;
 
@@ -199,18 +215,23 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
         return;
       }
 
+      const signedIn = await refreshChatAccessToken();
+      if (!signedIn) {
+        if (clearedInput) setInputText(rawText.slice(0, languageMessageMax));
+        setSendStatus(
+          attachmentsToSend.length > 0
+            ? CHAT_PHOTO_SIGN_IN_MESSAGE
+            : "Your sign-in expired. Sign in again, then press Send. Your question stays in the box.",
+        );
+        loadingRef.current = false;
+        setLoading(false);
+        return;
+      }
       if (attachmentsToSend.length > 0) {
-        const signedIn = await refreshChatAccessToken();
-        if (!signedIn) {
-          if (clearedInput) setInputText(rawText.slice(0, languageMessageMax));
-          setAttachNote(CHAT_PHOTO_SIGN_IN_MESSAGE);
-          loadingRef.current = false;
-          setLoading(false);
-          return;
-        }
         setPendingAttachments([]);
         setAttachNote(null);
       }
+      setSendStatus(null);
       hadExchangeRef.current = true;
       setMessages((prev) => [
         ...prev,
@@ -272,8 +293,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
         }
       } catch (error) {
         if (attachmentsToSend.length > 0) setPendingAttachments(attachmentsToSend);
-        const message = plainChatError(error, "Sorry, I encountered an error. Please try again.");
-        setMessages((prev) => [...prev, { role: "ai", text: message }]);
+        if (clearedInput) setInputText(rawText.slice(0, languageMessageMax));
+        setSendStatus(plainAiSendFailure(error));
       } finally {
         loadingRef.current = false;
         setLoading(false);
@@ -429,16 +450,42 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
         ) : null}
       </View>
 
+      <ChatTextSizeBar
+        onSmaller={readingSize.smaller}
+        onBigger={readingSize.bigger}
+        canSmaller={readingSize.canSmaller}
+        canBigger={readingSize.canBigger}
+      />
       <ScrollView
         ref={scrollViewRef}
-        style={[styles.messagesScroll, pageScroll && styles.messagesScrollPage]}
+        {...(Platform.OS === "web" && scrollAsPage ? { className: "ur-page-scroll ur-chat-page" } : null)}
+        style={[
+          styles.messagesScroll,
+          scrollAsPage && { flex: 1, minHeight: 0 },
+          !scrollAsPage && pageScroll && !readingLayout && styles.messagesScrollPage,
+          readingLayout && { flex: 1, minHeight: 0 },
+        ]}
         contentContainerStyle={[
           styles.messagesContent,
+          readingLayout && { flexGrow: 1 },
           { paddingBottom: 16 + overlap.scrollPaddingBottom },
         ]}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
       >
+        {scrollAsPage && historyOnPage ? (
+          <View testID="ai-chat-history-list">
+            {messages.map((message, index) => (
+              <Text
+                key={`page-history-${message.id ?? index}`}
+                style={{ color: colors.foreground, fontSize: readingSize.fontSize, lineHeight: Math.round(readingSize.fontSize * 1.45), paddingVertical: 6 }}
+              >
+                {message.role === "user" ? "You" : "LinguaMate"}: {message.text}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {loading ? (
           <View style={styles.messageRowAi}>
             <View
@@ -476,14 +523,16 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
                       borderColor: colors.border,
                       borderWidth: 1,
                     },
+                (readingLayout || scrollAsPage) && { maxWidth: "100%", alignSelf: "stretch" },
+                (readingLayout || scrollAsPage) && idx === 0 && { flexGrow: 1 },
               ]}
             >
               {msg.role === "ai" ? (
-                <SpokenReplyText text={msg.text} color={colors.foreground} fontSize={15} />
+                <SpokenReplyText text={msg.text} color={colors.foreground} fontSize={readingSize.fontSize} />
               ) : (
-                <MarkdownMessage text={msg.text} color="#fff" fontSize={15} />
+                <MarkdownMessage text={msg.text} color="#fff" fontSize={readingSize.fontSize} />
               )}
-              <AiChatMessageMedia attachments={msg.attachments} />
+              <AiChatMessageMedia attachments={msg.attachments} text={msg.text} />
             </View>
           </View>
         ))}
@@ -518,6 +567,31 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
         </View>
       ) : null}
 
+      <ChatRecoveryBar
+        creatorId="linguamate"
+        creatorName="LinguaMate"
+        historyOnPage={scrollAsPage}
+        onHistoryOpen={setHistoryOnPage}
+        status={loading ? (sendStatus ?? "Working on your question…") : sendStatus}
+        loading={loading}
+        messages={messages.map((message, index) => ({
+          id: message.id ?? `lingua-${index}`,
+          role: message.role,
+          text: message.text,
+        }))}
+        onRetry={() => void sendMessage(inputText)}
+        onStatus={setSendStatus}
+        onCleared={() => {
+          setPinReading(false);
+          setMessages([
+            {
+              role: "ai",
+              text: "¡Hola! I'm LinguaMate — your Universal Language Translator & Teacher. I understand 100+ languages. Switch modes above to translate, learn, or chat freely in any language.",
+            },
+          ]);
+          void refetchChatThread();
+        }}
+      />
       {mode === "drill" ? (
         <ComposerDock paddingBottom={overlap.dockPaddingBottom} style={{ gap: 8 }}>
           <Text style={[styles.inputHint, { color: colors.muted }]}>
@@ -723,12 +797,16 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
           }
         >
           <ChatComposerInput
+            frameHeight={scrollAsPage ? undefined : readingLayout ? CHAT_READING_COMPOSER_HEIGHT : undefined}
+            rows={scrollAsPage ? undefined : readingLayout ? 3 : undefined}
+            webClassName={scrollAsPage ? "ur-chat-composer-page" : undefined}
             style={[
               styles.textInput,
               {
                 backgroundColor: colors.background,
                 borderColor: colors.border,
                 color: colors.foreground,
+                fontSize: readingSize.fontSize,
               },
             ]}
             placeholder={modePlaceholder[mode]}
@@ -736,6 +814,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, reserveTabBar
             value={inputText}
             onChangeText={setInputText}
             focusNonce={textFocusNonce}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => setComposerFocused(false)}
             maxLength={languageMessageMax}
             editable={!loading && canChat}
             onSubmitEditing={() => void sendMessage(inputText)}

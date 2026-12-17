@@ -18,6 +18,7 @@ type ChatComposerInputProps = {
   style?: StyleProp<TextStyle>;
   onSubmitEditing?: () => void;
   onFocus?: () => void;
+  onBlur?: () => void;
   /** Increment to move the cursor into this box (the Text button). */
   focusNonce?: number;
   /** Shorter box for Administration chats. Public chats keep the shared 300px frame. */
@@ -41,6 +42,7 @@ export function ChatComposerInput({
   style,
   onSubmitEditing,
   onFocus,
+  onBlur,
   focusNonce = 0,
   frameHeight,
   rows = CHAT_COMPOSER_LINES,
@@ -55,6 +57,7 @@ export function ChatComposerInput({
   }, [focusNonce]);
   const flat = StyleSheet.flatten([CHAT_COMPOSER_INPUT, style]) ?? {};
   const height = frameHeight ?? (typeof flat.height === "number" ? flat.height : CHAT_COMPOSER_HEIGHT);
+  const fontSize = typeof flat.fontSize === "number" ? flat.fontSize : 17;
   const maxHeight = typeof flat.maxHeight === "number" ? flat.maxHeight : CHAT_COMPOSER_MAX_HEIGHT;
   const frameStyle = [CHAT_COMPOSER_FRAME, { height, minHeight: height, maxHeight }];
 
@@ -71,6 +74,7 @@ export function ChatComposerInput({
           rows={rows}
           onChange={(event) => onChangeText(event.target.value)}
           onFocus={onFocus}
+          onBlur={onBlur}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
@@ -95,8 +99,9 @@ export function ChatComposerInput({
             paddingRight: 14,
             paddingTop: 12,
             paddingBottom: 12,
-            fontSize: 17,
-            lineHeight: "24px",
+            fontSize,
+            lineHeight: `${Math.round(fontSize * 1.4)}px`,
+            ["--ur-chat-font" as string]: `${fontSize}px`,
             resize: "vertical",
             boxSizing: "border-box",
           }}
@@ -134,6 +139,7 @@ export function ChatComposerInput({
         ]}
         onSubmitEditing={onSubmitEditing}
         onFocus={onFocus}
+        onBlur={onBlur}
       />
     </View>
   );

@@ -22,7 +22,7 @@ import {
 import { sanitizeChatAttachments, type SanitizedChatAttachment } from "./chat-attachment-service";
 import { withChatVisionInstruction } from "./chat-vision-prompt";
 import { getHiveCapabilities, shouldRunWebSearch } from "./ai-hive-capabilities";
-import type { ChatSearchCitation } from "../../lib/chat-attachment-types";
+import { chatAttachmentGoesToModel, type ChatSearchCitation } from "../../lib/chat-attachment-types";
 import { VISION_UPLOAD_MESSAGE_UNITS } from "../../lib/usage-caps-catalog";
 import {
   buildHiveEnhancedSystemPrompt,
@@ -378,10 +378,18 @@ export async function handleCreatorAiChat(params: {
     const caps = getHiveCapabilities(params.creatorId);
     const attachments = params.attachments ?? [];
 
-    const visionAttachments = attachments.map((a) => ({
-      mimeType: a.mimeType,
-      base64: a.base64,
-    }));
+    const visionAttachments = attachments
+      .filter((file) => chatAttachmentGoesToModel(file.mimeType))
+      .map((a) => ({
+        mimeType: a.mimeType,
+        base64: a.base64,
+      }));
+    const documentNames = attachments
+      .filter((file) => !chatAttachmentGoesToModel(file.mimeType))
+      .map((file) => file.fileName || "document");
+    const modelMessage = documentNames.length
+      ? `${message}\n\n[Documents on screen in this chat: ${documentNames.join(", ")}. They are there for the member to open.]`
+      : message;
 
     const shouldCommission =
       params.creatorId === BUSINESS_STEWARD_AI_ID &&
@@ -475,7 +483,7 @@ export async function handleCreatorAiChat(params: {
     if (useHive) {
       const hiveResult = await runHiveConsultation({
         creatorId: params.creatorId,
-        message,
+        message: modelMessage,
         userId,
         history,
         attachments: visionAttachments,
@@ -583,7 +591,7 @@ export async function handleCreatorAiChat(params: {
       const result = await generateGoogleChatReply({
         systemPrompt,
         history: params.ctx.landingDemo || freeTaste ? [] : history,
-        message,
+        message: modelMessage,
         maxOutputTokens: freeTaste
           ? FREE_TASTE_MAX_OUTPUT_TOKENS
           : params.ctx.landingDemo

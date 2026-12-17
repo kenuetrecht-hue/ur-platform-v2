@@ -34,5 +34,8 @@ export function withChatVisionInstruction(
     return file.mimeType === "text/csv" || name.endsWith(".csv") || name.endsWith(".tsv");
   });
   const extra = table ? `\n\n${SPREADSHEET_PROMPT}` : "";
-  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}${extra}`;
+  const video = attachments.some((file) => file.mimeType.startsWith("video/"))
+    ? "\n\nIf a video is attached, watch it and answer from what happens in it. Do not say you cannot see video."
+    : "";
+  return `${systemPrompt}\n\n${CHAT_VISION_BREAKDOWN_PROMPT}${extra}${video}`;
 }

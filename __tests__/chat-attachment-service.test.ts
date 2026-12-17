@@ -36,6 +36,10 @@ describe("sanitizeChatAttachments", () => {
   it("reads a JPEG when the phone leaves the file type blank", () => {
     expect(sniffChatAttachmentMime("/9j/4AAQ")).toBe("image/jpeg");
     expect(normalizeChatAttachmentMime("application/octet-stream", "manual.pdf")).toBe("application/pdf");
+    expect(normalizeChatAttachmentMime("application/octet-stream", "clip.mp4")).toBe("video/mp4");
+    expect(normalizeChatAttachmentMime("application/octet-stream", "notes.docx")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
     expect(normalizeChatAttachmentMime("", "photo.HEIC")).toBeNull();
   });
 
@@ -51,6 +55,18 @@ describe("sanitizeChatAttachments", () => {
     ]) {
       expect(getHiveCapabilities(id).photoAnalysis).toBe(true);
     }
+  });
+
+  it("accepts one short video and rejects a second", () => {
+    const clip = Buffer.from("clip").toString("base64");
+    const one = sanitizeChatAttachments([{ mimeType: "video/mp4", base64: clip, fileName: "demo.mp4" }]);
+    expect(one[0]?.mimeType).toBe("video/mp4");
+    expect(() =>
+      sanitizeChatAttachments([
+        { mimeType: "video/mp4", base64: clip, fileName: "one.mp4" },
+        { mimeType: "video/webm", base64: clip, fileName: "two.webm" },
+      ]),
+    ).toThrow(/one video/i);
   });
 
   it("strips data URL prefix", () => {

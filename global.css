@@ -59,6 +59,24 @@ textarea.ur-chat-composer.ur-chat-composer-owner {
   max-height: 480px !important;
 }
 
+/* Dedicated chat page: the conversation is the page, not a short box. */
+.ur-chat-page {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+textarea.ur-chat-composer.ur-chat-composer-page {
+  height: auto !important;
+  min-height: 88px !important;
+  max-height: none !important;
+  font-size: var(--ur-chat-font, 20px) !important;
+  line-height: 1.45 !important;
+}
+
 .ur-chat-composer-footer {
   flex-shrink: 0 !important;
   position: sticky;

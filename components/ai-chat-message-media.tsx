@@ -3,10 +3,14 @@ import { View, Text, Image } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import type { ChatMessageAttachmentPreview } from "@/lib/chat-attachment-types";
 import { getApiBaseUrl } from "@/constants/oauth";
+import { chatWatchLinks } from "@/lib/chat-watch-links";
+import { ChatFileVideo } from "@/components/chat-file-video";
 
 type Props = {
   attachments?: ChatMessageAttachmentPreview[];
   generatedImageUrl?: string;
+  /** Answer or question text. A real video link in it becomes a player. */
+  text?: string;
 };
 
 function resolveImageUri(uri: string): string {
@@ -17,17 +21,24 @@ function resolveImageUri(uri: string): string {
   return `${base}${uri.startsWith("/") ? uri : `/${uri}`}`;
 }
 
-export function AiChatMessageMedia({ attachments, generatedImageUrl }: Props) {
+function isDocument(mimeType: string): boolean {
+  return mimeType === "application/pdf" || mimeType.includes("word") || mimeType.includes("officedocument");
+}
+
+export function AiChatMessageMedia({ attachments, generatedImageUrl, text }: Props) {
   const colors = useColors();
+  const watch = chatWatchLinks(text ?? "");
 
   return (
-    <View style={{ marginTop: 8, gap: 8 }}>
+    <View style={{ marginTop: 8, gap: 8, width: "100%" }}>
       {attachments?.map((att, i) => {
-        const isPdf = att.mimeType === "application/pdf";
-        if (isPdf) {
+        if (att.mimeType.startsWith("video/")) {
+          return <ChatFileVideo key={`video-${i}`} uri={att.previewUri} label={att.fileName ?? "Attached video"} />;
+        }
+        if (isDocument(att.mimeType)) {
           return (
             <View
-              key={`pdf-${i}`}
+              key={`doc-${i}`}
               style={{
                 padding: 10,
                 borderRadius: 8,
@@ -37,11 +48,12 @@ export function AiChatMessageMedia({ attachments, generatedImageUrl }: Props) {
               }}
             >
               <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: "600" }}>
-                📄 {att.fileName ?? "Document.pdf"}
+                📄 {att.fileName ?? "Document"}
               </Text>
             </View>
           );
         }
+        if (!att.mimeType.startsWith("image/")) return null;
 
         return (
           <Image
@@ -59,6 +71,9 @@ export function AiChatMessageMedia({ attachments, generatedImageUrl }: Props) {
           />
         );
       })}
+      {watch.map((uri) => (
+        <ChatFileVideo key={uri} uri={uri} label="Video from this answer" />
+      ))}
 
       {generatedImageUrl ? (
         <View style={{ gap: 4 }}>
