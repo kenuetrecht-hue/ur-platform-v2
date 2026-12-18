@@ -81,6 +81,46 @@ export type MuxLiveRecord = {
 const liveStreams = new Map<string, MuxLiveRecord>();
 const liveBySession = new Map<string, string>();
 
+function rememberUpload(record: MuxUploadRecord): void {
+  uploads.set(record.id, record);
+  uploadsByMuxId.set(record.muxUploadId, record.id);
+  if (record.muxAssetId) uploadsByAssetId.set(record.muxAssetId, record.id);
+  void import("./mux-library-persistence").then((mod) => mod.saveMuxUploadRecord(record));
+}
+
+function rememberLive(record: MuxLiveRecord): void {
+  liveStreams.set(record.id, record);
+  liveBySession.set(record.sessionId, record.id);
+  void import("./mux-library-persistence").then((mod) => mod.saveMuxLiveRecord(record));
+}
+
+/** Put the saved class and live list back after a restart. Does not write the database again. */
+export function restoreMuxLibrary(library: { uploads: MuxUploadRecord[]; live: MuxLiveRecord[] }): void {
+  for (const record of library.uploads) {
+    uploads.set(record.id, record);
+    uploadsByMuxId.set(record.muxUploadId, record.id);
+    if (record.muxAssetId) uploadsByAssetId.set(record.muxAssetId, record.id);
+  }
+  for (const record of library.live) {
+    liveStreams.set(record.id, record);
+    liveBySession.set(record.sessionId, record.id);
+  }
+}
+
+export function snapshotMuxLibrary(): { uploads: MuxUploadRecord[]; live: MuxLiveRecord[] } {
+  return {
+    uploads: [...uploads.values()].map((record) => ({ ...record })),
+    live: [...liveStreams.values()].map((record) => ({ ...record })),
+  };
+}
+
+export async function hydrateMuxLibraryFromDatabase(): Promise<void> {
+  const { loadMuxLibrary } = await import("./mux-library-persistence");
+  const library = await loadMuxLibrary();
+  if (library.uploads.length === 0 && library.live.length === 0) return;
+  restoreMuxLibrary(library);
+}
+
 export function getMuxEnginePublicStatus() {
   return {
     engine: "mux" as const,
@@ -107,6 +147,12 @@ export function _seedMuxUploadForTests(record: MuxUploadRecord): MuxUploadRecord
   uploads.set(record.id, record);
   uploadsByMuxId.set(record.muxUploadId, record.id);
   if (record.muxAssetId) uploadsByAssetId.set(record.muxAssetId, record.id);
+  return record;
+}
+
+export function _seedMuxLiveForTests(record: MuxLiveRecord): MuxLiveRecord {
+  liveStreams.set(record.id, record);
+  liveBySession.set(record.sessionId, record.id);
   return record;
 }
 
@@ -221,8 +267,7 @@ export async function createMuxDirectUpload(params: {
     status: "waiting",
     createdAt: new Date().toISOString(),
   };
-  uploads.set(record.id, record);
-  uploadsByMuxId.set(record.muxUploadId, record.id);
+  rememberUpload(record);
   return record;
 }
 
@@ -271,8 +316,7 @@ export async function createOrGetMuxLiveStream(params: {
     status: created.data.status === "active" ? "active" : "idle",
     createdAt: new Date().toISOString(),
   };
-  liveStreams.set(record.id, record);
-  liveBySession.set(params.sessionId, record.id);
+  rememberLive(record);
   return record;
 }
 
@@ -293,7 +337,7 @@ async function refreshMuxLiveStream(record: MuxLiveRecord): Promise<MuxLiveRecor
       latest.data.playback_ids?.find((item) => item.policy === "signed")?.id ??
       latest.data.playback_ids?.[0]?.id;
     if (playbackId) record.playbackId = playbackId;
-    liveStreams.set(record.id, record);
+    rememberLive(record);
   } catch {
     /* Keep the last known status if Mux is briefly unreachable. */
   }
@@ -378,7 +422,7 @@ export function applyMuxAssetEvent(params: {
   if (params.errored) {
     record.status = "errored";
     record.errorMessage = "Mux could not process this video.";
-    uploads.set(record.id, record);
+    rememberUpload(record);
     return { handled: true, upload: record, sessionId: record.sessionId };
   }
   if (params.assetId) {
@@ -396,7 +440,7 @@ export function applyMuxAssetEvent(params: {
   } else {
     record.status = "preparing";
   }
-  uploads.set(record.id, record);
+  rememberUpload(record);
   return { handled: true, upload: record, sessionId: record.sessionId };
 }
 

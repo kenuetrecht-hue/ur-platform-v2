@@ -52,7 +52,7 @@ export function ChatComposerInput({
   const webRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!focusNonce) return;
-    if (Platform.OS === "web") webRef.current?.focus();
+    if (Platform.OS === "web") webRef.current?.focus({ preventScroll: true });
     else nativeRef.current?.focus();
   }, [focusNonce]);
   const flat = StyleSheet.flatten([CHAT_COMPOSER_INPUT, style]) ?? {};

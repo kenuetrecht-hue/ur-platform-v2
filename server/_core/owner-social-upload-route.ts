@@ -107,7 +107,9 @@ function recordMemberFeedUpload(userId: string): void {
 
 export function registerMemberFeedUploadRoute(app: Express): void {
   app.get("/api/member-feed-media/:id", (req, res) => {
-    serveMemberFeedMedia(req, res);
+    void serveMemberFeedMedia(req, res).catch(() => {
+      if (!res.headersSent) res.status(404).end();
+    });
   });
   app.post("/api/member-feed-upload", (req, res) => {
     req.setTimeout(20 * 60 * 1000);

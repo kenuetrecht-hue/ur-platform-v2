@@ -289,7 +289,24 @@ export function recordPaidMembership(params: {
     active: true,
   };
   membershipStore.set(membership.id, membership);
+  void import("./paid-membership-persistence").then((mod) => mod.savePaidMembership(membership));
   return membership;
+}
+
+/** Put saved paid memberships back after a restart. */
+export function restorePaidMemberships(memberships: PaidMembership[]): void {
+  for (const membership of memberships) membershipStore.set(membership.id, membership);
+}
+
+export function _clearPaidMembershipsForTests(): void {
+  membershipStore.clear();
+}
+
+export async function hydratePaidMembershipsFromDatabase(): Promise<void> {
+  const { loadPaidMemberships } = await import("./paid-membership-persistence");
+  const memberships = await loadPaidMemberships();
+  if (memberships.length === 0) return;
+  restorePaidMemberships(memberships);
 }
 
 export function listActiveMemberships(): PaidMembership[] {

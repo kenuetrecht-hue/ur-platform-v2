@@ -6,7 +6,13 @@ export function useScrollChatToNewest(trigger: number) {
   const ref = useRef<ScrollView>(null);
 
   const scrollToNewest = useCallback(() => {
-    const run = () => ref.current?.scrollTo({ y: 0, animated: true });
+    const run = () => {
+      const view = ref.current;
+      view?.scrollTo({ y: 0, animated: false });
+      const node = view as { getScrollableNode?: () => { scrollTop?: number } } | null;
+      const el = node?.getScrollableNode?.();
+      if (el && typeof el.scrollTop === "number") el.scrollTop = 0;
+    };
     requestAnimationFrame(run);
     setTimeout(run, 80);
   }, []);

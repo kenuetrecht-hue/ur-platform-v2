@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { randomBytes } from "crypto";
 import type { Request, Response } from "express";
+import { restoreMemberFeedMediaFile, saveMemberFeedMediaRecord } from "./member-feed-media-persistence";
 
 const ID_RE = /^[a-f0-9]{32}$/;
 const ALLOWED_TYPES = new Set([
@@ -44,6 +45,12 @@ export async function saveMemberFeedMedia(params: {
   await fs.promises.mkdir(dir, { recursive: true });
   await fs.promises.writeFile(path.join(dir, `${id}.${params.extension}`), params.bytes);
   await writeMediaMeta(id, { contentType: params.contentType, extension: params.extension });
+  await saveMemberFeedMediaRecord({
+    id,
+    contentType: params.contentType,
+    extension: params.extension,
+    bytes: params.bytes,
+  });
   return { id };
 }
 
@@ -57,12 +64,20 @@ export async function saveMemberFeedMediaFromPath(params: {
   const id = randomBytes(16).toString("hex");
   const dir = memberFeedMediaDir();
   await fs.promises.mkdir(dir, { recursive: true });
-  await fs.promises.copyFile(params.sourcePath, path.join(dir, `${id}.${params.extension}`));
+  const storedPath = path.join(dir, `${id}.${params.extension}`);
+  await fs.promises.copyFile(params.sourcePath, storedPath);
   await writeMediaMeta(id, { contentType: params.contentType, extension: params.extension });
+  const bytes = await fs.promises.readFile(storedPath);
+  await saveMemberFeedMediaRecord({
+    id,
+    contentType: params.contentType,
+    extension: params.extension,
+    bytes,
+  });
   return { id };
 }
 
-export function serveMemberFeedMedia(req: Request, res: Response): void {
+export async function serveMemberFeedMedia(req: Request, res: Response): Promise<void> {
   const id = String(req.params.id ?? "");
   if (!ID_RE.test(id)) {
     res.status(404).end();
@@ -73,20 +88,39 @@ export function serveMemberFeedMedia(req: Request, res: Response): void {
   try {
     meta = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), "utf8")) as MediaMeta;
   } catch {
-    res.status(404).end();
-    return;
+    const restored = await restoreMemberFeedMediaFile(id, dir);
+    if (!restored) {
+      res.status(404).end();
+      return;
+    }
+    try {
+      meta = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), "utf8")) as MediaMeta;
+    } catch {
+      res.status(404).end();
+      return;
+    }
   }
   if (!ALLOWED_TYPES.has(meta.contentType) || !/^[a-z0-9]+$/.test(meta.extension)) {
     res.status(404).end();
     return;
   }
-  const filePath = path.join(dir, `${id}.${meta.extension}`);
+  let filePath = path.join(dir, `${id}.${meta.extension}`);
   let stat: fs.Stats;
   try {
     stat = fs.statSync(filePath);
   } catch {
-    res.status(404).end();
-    return;
+    const restored = await restoreMemberFeedMediaFile(id, dir);
+    if (!restored) {
+      res.status(404).end();
+      return;
+    }
+    filePath = path.join(dir, `${id}.${meta.extension}`);
+    try {
+      stat = fs.statSync(filePath);
+    } catch {
+      res.status(404).end();
+      return;
+    }
   }
 
   res.setHeader("X-Content-Type-Options", "nosniff");

@@ -21,7 +21,9 @@ describe("chat reading size", () => {
     const bar = readFileSync("components/chat-text-size-bar.tsx", "utf8");
     expect(chat).toContain("ChatTextSizeBar");
     expect(chat).toContain("readingLayout");
-    expect(chat).toContain("CHAT_READING_COMPOSER_HEIGHT");
+    expect(chat).toContain("scrollAsPage || readingLayout ? CHAT_READING_COMPOSER_HEIGHT");
+    expect(chat).not.toContain("scrollIntoView");
+    expect(readFileSync("components/chat-composer-input.tsx", "utf8")).toContain("preventScroll: true");
     expect(chat).toContain("showsVerticalScrollIndicator");
     expect(chat).toContain("ur-chat-page");
     expect(readFileSync("app/ai/[creatorId]/chat.tsx", "utf8")).toContain("scrollAsPage");

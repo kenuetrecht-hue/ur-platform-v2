@@ -41,7 +41,7 @@ import { isDevAgeKycBypassEnabled } from "../../lib/dev-age-kyc-mode";
 import { hydrateContentProtectionFromDatabase } from "./creator-content-protection-service";
 import { hydrateCreatorRosterFromDatabase } from "./partner-program-service";
 import { hydrateRecentAiUserMemory } from "./ai-user-memory-persistence";
-import { hydrateAccessGrantsFromDatabase } from "./access-entitlements";
+import { hydrateAccessGrantsFromDatabase, hydratePaidMembershipsFromDatabase } from "./access-entitlements";
 import { hydrateAiFeedMutesFromDatabase } from "./ai-free-board-service";
 import { hydrateAiSubscriptionsFromDatabase } from "./ai-subscription-service";
 import { startPlatformOpsMonitor } from "./platform-ops-monitor";
@@ -318,6 +318,8 @@ async function startServer() {
   void hydrateCreatorRosterFromDatabase();
   void hydrateRecentAiUserMemory();
   void hydrateAccessGrantsFromDatabase();
+  void hydratePaidMembershipsFromDatabase();
+  void import("./mux-video-engine").then((mod) => mod.hydrateMuxLibraryFromDatabase());
   void hydrateAiFeedMutesFromDatabase();
   void hydrateAiSubscriptionsFromDatabase();
   startPlatformOpsMonitor();

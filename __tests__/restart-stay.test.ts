@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  _clearPaidMembershipsForTests,
   getAccessStatus,
   grantFreeAccessByOwner,
   listAccessGrants,
+  listActiveMemberships,
+  recordPaidMembership,
   restoreAccessGrants,
+  restorePaidMemberships,
   revokeAccessGrant,
 } from "../server/_core/access-entitlements";
 import {
@@ -18,6 +22,7 @@ describe("restart stay", () => {
   beforeEach(() => {
     restoreAccessGrants([]);
     _clearAiSubscriptionsForTests();
+    _clearPaidMembershipsForTests();
   });
 
   it("brings the free-texting emails back after the list is cleared", () => {
@@ -58,5 +63,23 @@ describe("restart stay", () => {
     restoreAiSubscriptions(saved);
     expect(hasActiveAiSubscription("user-stay", "payer@example.com", "ai-coder-001")).toBe(true);
     expect(listUserAiSubscriptions("user-stay")[0]?.id).toBe(bought.id);
+  });
+
+  it("brings a paid membership back after the memory copy is cleared", () => {
+    recordPaidMembership({
+      userId: "member-stay",
+      userEmail: "Member@Example.com",
+      plan: "month",
+      durationDays: 30,
+    });
+    const saved = listActiveMemberships();
+    _clearPaidMembershipsForTests();
+    expect(getAccessStatus({ email: "member@example.com", isPlatformOwner: false }).hasAiAccess).toBe(false);
+
+    restorePaidMemberships(saved);
+    const status = getAccessStatus({ email: "member@example.com", isPlatformOwner: false });
+    expect(status.hasAiAccess).toBe(true);
+    expect(status.source).toBe("membership");
+    expect(status.membershipPlan).toBe("month");
   });
 });

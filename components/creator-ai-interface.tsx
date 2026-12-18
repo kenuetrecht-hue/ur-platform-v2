@@ -338,7 +338,8 @@ export function CreatorAIInterface({
   const [historyOnPage, setHistoryOnPage] = useState(false);
   const readingSize = useChatReadingSize();
   const answerOnScreen = pinReading || loading || messages.some((message) => message.role === "user");
-  const readingLayout = answerOnScreen && !composerFocused;
+  const readingLayout =
+    scrollAsPage || (answerOnScreen && !composerFocused);
 
   const { ref: scrollViewRef, scrollToNewest: scrollToBottom } = useScrollChatToNewest(
     messages.length + (loading ? 1 : 0),
@@ -1263,8 +1264,8 @@ export function CreatorAIInterface({
             )}
             <View style={toolRail === "left" && !readingLayout ? styles.writingColumn : styles.inlineWriting}>
             <ChatComposerInput
-              frameHeight={scrollAsPage ? undefined : readingLayout ? CHAT_READING_COMPOSER_HEIGHT : ownerOpsChat ? 240 : undefined}
-              rows={scrollAsPage ? undefined : readingLayout ? 3 : ownerOpsChat ? 10 : undefined}
+              frameHeight={scrollAsPage || readingLayout ? CHAT_READING_COMPOSER_HEIGHT : ownerOpsChat ? 240 : undefined}
+              rows={scrollAsPage || readingLayout ? 3 : ownerOpsChat ? 10 : undefined}
               webClassName={scrollAsPage ? "ur-chat-composer-page" : ownerOpsChat ? "ur-chat-composer-owner" : undefined}
               style={[
                 styles.input,
@@ -1282,16 +1283,7 @@ export function CreatorAIInterface({
               onChangeText={setInputText}
               focusNonce={textFocusNonce}
               maxLength={chatMessageMax}
-              onFocus={() => {
-                setComposerFocused(true);
-                if (Platform.OS !== "web") return;
-                requestAnimationFrame(() => {
-                  const el = typeof document !== "undefined" ? document.activeElement : null;
-                  if (el && "scrollIntoView" in el) {
-                    (el as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
-                  }
-                });
-              }}
+              onFocus={() => setComposerFocused(true)}
               onBlur={() => setComposerFocused(false)}
               onSubmitEditing={() => {
                 if ((inputText.trim() || pendingAttachments.length > 0) && !loading) {

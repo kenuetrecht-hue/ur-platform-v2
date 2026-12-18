@@ -119,7 +119,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, scrollAsPage 
   const [historyOnPage, setHistoryOnPage] = useState(false);
   const readingSize = useChatReadingSize();
   const readingLayout =
-    (pinReading || loading || messages.some((message) => message.role === "user")) && !composerFocused;
+    scrollAsPage ||
+    ((pinReading || loading || messages.some((message) => message.role === "user")) && !composerFocused);
   const loadingRef = useRef(false);
   const hadExchangeRef = useRef(false);
   useConversationEndNotice("linguamate", hadExchangeRef);
@@ -797,8 +798,8 @@ export function LanguageAIInterface({ onClose, pageScroll = false, scrollAsPage 
           }
         >
           <ChatComposerInput
-            frameHeight={scrollAsPage ? undefined : readingLayout ? CHAT_READING_COMPOSER_HEIGHT : undefined}
-            rows={scrollAsPage ? undefined : readingLayout ? 3 : undefined}
+            frameHeight={scrollAsPage || readingLayout ? CHAT_READING_COMPOSER_HEIGHT : undefined}
+            rows={scrollAsPage || readingLayout ? 3 : undefined}
             webClassName={scrollAsPage ? "ur-chat-composer-page" : undefined}
             style={[
               styles.textInput,
