@@ -159,6 +159,24 @@ export type AiHealthStatus = {
 
 let cachedAiHealth: { at: number; status: AiHealthStatus } | null = null;
 const AI_HEALTH_TTL_MS = 60_000;
+export const AI_HEALTH_PROBE_MS = 8_000;
+
+/** Gives up when a check sits too long, so the status page can still answer. */
+export function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("health-timeout")), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 /** After a 429, skip live Gemini calls briefly so retries don't burn quota across models. */
 let geminiQuotaBlockedUntil = 0;
@@ -215,11 +233,14 @@ export async function getAiHealthStatus(force = false): Promise<AiHealthStatus> 
   }
 
   try {
-    const result = await generateChatViaGeminiApiKey({
-      systemPrompt: "Reply briefly.",
-      history: [],
-      message: 'Say exactly: "ok"',
-    });
+    const result = await withDeadline(
+      generateChatViaGeminiApiKey({
+        systemPrompt: "Reply briefly.",
+        history: [],
+        message: 'Say exactly: "ok"',
+      }),
+      AI_HEALTH_PROBE_MS,
+    );
     const status: AiHealthStatus = {
       configured: true,
       reachable: true,
@@ -228,6 +249,15 @@ export async function getAiHealthStatus(force = false): Promise<AiHealthStatus> 
     cachedAiHealth = { at: Date.now(), status };
     return status;
   } catch (error) {
+    if (error instanceof Error && error.message === "health-timeout") {
+      const status: AiHealthStatus = {
+        configured: true,
+        reachable: false,
+        hint: "The AI check took too long. Wait a minute, then try chat again.",
+      };
+      cachedAiHealth = { at: Date.now(), status };
+      return status;
+    }
     if (error instanceof InternalServiceError && error.code === "RATE_LIMITED") {
       const status: AiHealthStatus = {
         configured: true,
