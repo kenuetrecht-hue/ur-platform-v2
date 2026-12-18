@@ -1,4 +1,4 @@
-import { ScrollView, Text, StyleSheet, ViewStyle } from "react-native";
+import { Text, StyleSheet, View, ViewStyle } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { AppPressable } from "@/components/app-pressable";
 import { LETTERING_ON_WHITE } from "@/lib/gold-lettering";
@@ -21,13 +21,7 @@ export function AiSpecialistPicker({
   if (specialists.length === 0) return null;
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.scroll}
-      contentContainerStyle={[styles.row, style]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <View style={[styles.grid, style]}>
       {specialists.map((specialist) => {
         const active = specialist.id === selectedId;
         const nameColor = active ? "#FFFFFF" : LETTERING_ON_WHITE;
@@ -58,19 +52,14 @@ export function AiSpecialistPicker({
           </AppPressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-    minHeight: 132,
-    maxHeight: 148,
-  },
-  row: {
+  grid: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "flex-start",
     gap: 10,
     paddingHorizontal: 12,

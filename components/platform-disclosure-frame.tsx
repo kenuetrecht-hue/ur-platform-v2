@@ -1,6 +1,7 @@
 import { View, StyleSheet } from "react-native";
 import { useSegments } from "expo-router";
 import { PlatformDisclosureBar } from "@/components/platform-disclosure-bar";
+import { ReportUserButton } from "@/components/report-user-button";
 
 /**
  * Global shell: top disclosure on every screen.
@@ -23,12 +24,18 @@ export function PlatformDisclosureFrame({
   const isOwnerOpsChat = segments[0] === "owner-ai";
 
   if (isMarketingLanding || isAuthScreen || isOwnerOpsChat) {
-    return <View style={styles.root}>{children}</View>;
+    return (
+      <View style={styles.root}>
+        <ReportUserButton />
+        <View style={styles.content}>{children}</View>
+      </View>
+    );
   }
 
   return (
     <View style={styles.root}>
-      <PlatformDisclosureBar position="top" compact={compact} />
+      <ReportUserButton />
+      <PlatformDisclosureBar position="top" compact={compact} includeTopInset={false} />
       <View style={styles.content}>{children}</View>
       {!inTabs ? <PlatformDisclosureBar position="bottom" compact={compact} /> : null}
     </View>

@@ -869,10 +869,8 @@ export function CreatorAIInterface({
         )}
 
         {hasOfficeTools ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}
           >
             {toolTabs.map((tab) => {
               const selected = toolTab === tab.id;
@@ -896,7 +894,7 @@ export function CreatorAIInterface({
                 </AppPressable>
               );
             })}
-          </ScrollView>
+          </View>
         ) : null}
 
         {hasOfficeTools && !showChatPane ? (
@@ -1457,8 +1455,7 @@ export function CreatorAIInterface({
               ) : null}
 
               {handoffs.data?.suggestions.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 52, marginVertical: 4 }}>
-                  <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 8 }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 8, marginVertical: 4 }}>
                     {handoffs.data.suggestions.map((h) => (
                       <Pressable
                         key={h.targetCreatorId}
@@ -1489,7 +1486,6 @@ export function CreatorAIInterface({
                       </Pressable>
                     ))}
                   </View>
-                </ScrollView>
               ) : null}
 
               {supportsImageGen && showImageGen ? (

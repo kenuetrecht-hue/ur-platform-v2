@@ -391,7 +391,6 @@ export function LanguageAIInterface({ onClose, pageScroll = false, scrollAsPage 
         <Text style={[styles.languageLabel, { color: colors.muted }]}>
           {mode === "translate" ? "Translate to" : "Focus language"}
         </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={styles.languageChips}>
             {POPULAR_LANGUAGES.map((lang) => (
               <TouchableOpacity
@@ -418,7 +417,6 @@ export function LanguageAIInterface({ onClose, pageScroll = false, scrollAsPage 
               </TouchableOpacity>
             ))}
           </View>
-        </ScrollView>
 
         {mode === "learn" ? (
           <View style={styles.levelRow}>
@@ -905,6 +903,7 @@ const styles = StyleSheet.create({
   },
   languageChips: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
     paddingVertical: 2,
   },

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,7 +19,8 @@ const REASONS = [
 ] as const;
 
 /**
- * Sits on every screen. A visitor can report a person without sending a picture.
+ * Sits in the top row of every screen, in the page flow, so it does not cover the words below.
+ * A visitor can report a person without sending a picture.
  */
 export function ReportUserButton() {
   const pathname = usePathname();
@@ -51,21 +51,19 @@ export function ReportUserButton() {
 
   return (
     <>
-      <Pressable
-        testID="report-a-user"
-        accessibilityLabel="Report a user"
-        onPress={() => {
-          setResult(null);
-          setOpen(true);
-        }}
-        style={[
-          styles.fab,
-          Platform.OS === "web" ? ({ position: "fixed" } as object) : null,
-          { bottom: Math.max(insets.bottom, 8) + 64 },
-        ]}
-      >
-        <Text style={styles.fabText}>Report a user</Text>
-      </Pressable>
+      <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
+        <Pressable
+          testID="report-a-user"
+          accessibilityLabel="Report a user"
+          onPress={() => {
+            setResult(null);
+            setOpen(true);
+          }}
+          style={styles.button}
+        >
+          <Text style={styles.buttonText}>Report a user</Text>
+        </Pressable>
+      </View>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
           <View style={styles.card}>
@@ -124,18 +122,25 @@ export function ReportUserButton() {
 }
 
 const styles = StyleSheet.create({
-  fab: {
-    position: "absolute",
-    right: 12,
-    zIndex: 40,
+  bar: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingBottom: 6,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E0E7FF",
+  },
+  button: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E0E7FF",
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
   },
-  fabText: { color: LETTERING_ON_WHITE, fontSize: 12, fontWeight: "800" },
+  buttonText: { color: LETTERING_ON_WHITE, fontSize: 12, fontWeight: "800" },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(7,8,13,0.72)",

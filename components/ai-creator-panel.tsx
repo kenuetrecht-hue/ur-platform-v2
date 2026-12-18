@@ -345,13 +345,6 @@ function SurfaceToggle({
   }
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.surfaceScroll}
-      contentContainerStyle={styles.surfaceScrollContent}
-      keyboardShouldPersistTaps="handled"
-    >
       <View style={[styles.surfaceRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       {tabs.map((tab) => {
         const active = surface === tab.id;
@@ -379,7 +372,6 @@ function SurfaceToggle({
         );
       })}
       </View>
-    </ScrollView>
   );
 }
 
@@ -575,12 +567,7 @@ export function AiLearnSurface({
         </View>
 
         {learnMode === "practice" && practiceQuestions.data?.questions.length ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.hScroll}
-            contentContainerStyle={styles.moduleRow}
-          >
+          <View style={styles.moduleRow}>
             {practiceQuestions.data.questions.map((q) => (
               <Pressable
                 key={q.id}
@@ -592,7 +579,7 @@ export function AiLearnSurface({
                 </Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         ) : learnMode === "certification" && certPrep.data ? (
           <View style={{ paddingHorizontal: 12, paddingBottom: 6, gap: 4 }}>
             <Text style={{ color: colors.foreground, fontWeight: "700", fontSize: 12 }} numberOfLines={1}>
@@ -608,12 +595,7 @@ export function AiLearnSurface({
             </Pressable>
           </View>
         ) : selfPacedSteps.length > 0 || modules.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.hScroll}
-            contentContainerStyle={styles.moduleRow}
-          >
+          <View style={styles.moduleRow}>
             {selfPacedSteps.map((step) => (
               <Pressable
                 key={`${step.order}-${step.title}`}
@@ -657,7 +639,7 @@ export function AiLearnSurface({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
         ) : null}
         </View>
 
@@ -801,11 +783,14 @@ const styles = StyleSheet.create({
   },
   surfaceRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     flexShrink: 0,
     borderRadius: 12,
     borderWidth: 1,
     padding: 4,
     gap: 4,
+    marginHorizontal: 8,
+    marginBottom: 4,
   },
   surfaceTab: {
     flexShrink: 0,
@@ -829,7 +814,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   chip: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  moduleRow: { paddingHorizontal: 12, paddingBottom: 8, gap: 8, flexGrow: 0, alignItems: "stretch" },
+  moduleRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    gap: 8,
+    alignItems: "stretch",
+  },
   moduleCard: { width: 132, borderRadius: 12, borderWidth: 1.5, padding: 8 },
   learnMessages: { minHeight: 280, padding: 12, gap: 10 },
   learnHeader: { borderRadius: 12, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 4 },

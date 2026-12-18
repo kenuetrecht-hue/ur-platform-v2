@@ -13,11 +13,14 @@ export function PlatformDisclosureBar({
   onPressFull,
   /** When true, sits directly above the tab bar — tab bar owns the home-indicator inset. */
   aboveTabBar = false,
+  /** The report row above this bar already cleared the notch. */
+  includeTopInset = true,
 }: {
   position: "top" | "bottom";
   compact?: boolean;
   onPressFull?: () => void;
   aboveTabBar?: boolean;
+  includeTopInset?: boolean;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -44,7 +47,7 @@ export function PlatformDisclosureBar({
         { backgroundColor: "#FFFFFF", borderColor: "#E0E7FF" },
         position === "top" ? styles.barTop : styles.barBottom,
         position === "top"
-          ? { paddingTop: insets.top + 2, paddingBottom: 2 }
+          ? { paddingTop: includeTopInset ? insets.top + 2 : 2, paddingBottom: 2 }
           : aboveTabBar
             ? { paddingTop: 1, paddingBottom: 1 }
             : { paddingTop: 3, paddingBottom: insets.bottom + 2 },

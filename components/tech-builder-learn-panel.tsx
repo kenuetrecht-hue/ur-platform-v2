@@ -213,7 +213,7 @@ export function TechBuilderLearnPanel({
         Progress: {pct}% · {profile.data?.modulesCompleted ?? 0}/{profile.data?.totalModules ?? 12} modules
       </Text>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.levelScroll} contentContainerStyle={styles.chipRow}>
+      <View style={styles.chipRow}>
         {LEARN_LEVELS.map((lv) => (
           <Pressable
             key={lv}
@@ -228,14 +228,14 @@ export function TechBuilderLearnPanel({
             </Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
 
       {selfPacedSteps.length > 0 ? (
         <View style={{ paddingHorizontal: 8 }}>
           <Text style={{ color: colors.muted, fontSize: 11, fontWeight: "700", marginBottom: 6, paddingHorizontal: 4 }}>
             SELF-PACED PATH · {level}
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <View style={styles.chipRow}>
             {selfPacedSteps.map((step) => (
               <Pressable
                 key={step.order}
@@ -253,11 +253,11 @@ export function TechBuilderLearnPanel({
                 </Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         </View>
       ) : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      <View style={styles.chipRow}>
         {LEARN_MODES.map((m) => (
           <Pressable
             key={m.id}
@@ -269,10 +269,10 @@ export function TechBuilderLearnPanel({
             </Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
 
       {curriculum.data?.modules ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.moduleRow}>
+        <View style={styles.moduleRow}>
           {curriculum.data.modules.map((mod) => {
             const done = profile.data?.progress.completedTopics.includes(mod.title);
             return (
@@ -296,11 +296,11 @@ export function TechBuilderLearnPanel({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       {practiceQuestions.data?.questions.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        <View style={styles.chipRow}>
           {practiceQuestions.data.questions.map((q) => (
             <View key={q.id} style={[styles.exerciseCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Pressable onPress={() => void sendLearnMessage(q.question)}>
@@ -323,7 +323,7 @@ export function TechBuilderLearnPanel({
               ) : null}
             </View>
           ))}
-        </ScrollView>
+        </View>
       ) : null}
 
       <View style={styles.messages}>
@@ -439,10 +439,10 @@ const styles = StyleSheet.create({
   progressBar: { height: 4, marginHorizontal: 12, marginTop: 8, borderRadius: 2, overflow: "hidden" },
   progressFill: { height: "100%" },
   levelScroll: { maxHeight: 44, marginTop: 8 },
-  chipRow: { paddingHorizontal: 8, gap: 8, paddingVertical: 4 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8, gap: 8, paddingVertical: 4 },
   chip: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
   stepCard: { width: 160, borderRadius: 12, borderWidth: 1, padding: 10, marginRight: 8 },
-  moduleRow: { paddingHorizontal: 8, gap: 8, paddingVertical: 6 },
+  moduleRow: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8, gap: 8, paddingVertical: 6 },
   moduleCard: { width: 140, borderRadius: 12, borderWidth: 1, padding: 10, marginRight: 8 },
   exerciseCard: { width: 130, borderRadius: 12, borderWidth: 1, padding: 10, marginRight: 8 },
   sandboxBtn: { marginTop: 8, borderWidth: 1, borderRadius: 8, paddingVertical: 6, alignItems: "center" },

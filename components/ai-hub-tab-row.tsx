@@ -1,4 +1,4 @@
-import { ScrollView, Text, StyleSheet, ViewStyle } from "react-native";
+import { Text, StyleSheet, View, ViewStyle } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { AppPressable } from "@/components/app-pressable";
 import { withAlpha } from "@/lib/brand-theme";
@@ -31,13 +31,7 @@ export function AiHubTabRow({
   const colors = useColors();
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.scroll}
-      contentContainerStyle={[styles.row, style]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <View style={[styles.row, style]}>
       {tabs.map((tab) => {
         const active = tab.id === activeId;
         const labelColor = onLight ? LETTERING_ON_WHITE : colors.gold;
@@ -70,17 +64,14 @@ export function AiHubTabRow({
           </AppPressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
   row: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
