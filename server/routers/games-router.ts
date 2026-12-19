@@ -1,0 +1,312 @@
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { ownerProcedure, router, secureCheckoutProcedure, secureProcedure } from "../_core/trpc";
+import { assertSectionEnabledForRequest } from "../_core/platform-section-guard";
+import { assertAiEntitled } from "../_core/access-entitlements";
+import { sanitizeUserText } from "../_core/input-sanitize";
+import { mapServiceErrorToTrpc } from "../_core/service-errors";
+import { billingStateSchema } from "../../lib/billing-state-schema";
+import { acceptedNoRefundSchema, assertAndRecordNoRefundAck } from "../_core/conduct-ledger-service";
+import {
+  assertPaymentChannelAllowed,
+  assertSimulatedPurchaseAllowed,
+  paymentChannelNote,
+} from "../_core/payment-channel-guard";
+import { redirectToLiveCheckout } from "../_core/platform-checkout";
+import { GAME_IDEA_MAX } from "../../lib/match3-game-spec";
+import {
+  GAME_EXTRA_MOVES_CENTS,
+  GAME_EXTRA_MOVES_COUNT,
+  extraMovesLabel,
+} from "../../lib/games-pricing";
+import { serializeGamePack } from "../../lib/game-pack";
+import {
+  assertCanPlayGames,
+  claimExtraMoves,
+  getGamesAccess,
+  grantExtraMoves,
+} from "../_core/games-access-service";
+import {
+  buildWeeklyReview,
+  getPublicOrOwnedGame,
+  getWeeklySlot,
+  listMemberDrafts,
+  listPublicGames,
+  publishOwnerSpec,
+  publishWeeklyReview,
+  saveMemberDraft,
+} from "../_core/games-catalog-service";
+import { buildPlayableSpecFromIdea } from "../_core/game-forge-spec-service";
+import {
+  askOwnerToPublishWebsite,
+  createWebsiteDraftForPerson,
+  listWebsiteRequestsForOwner,
+  listWebsiteRequestsForUser,
+  ownerReviewWebsiteRequest,
+} from "../_core/website-request-service";
+import {
+  approveNextPublicGame,
+  dismissWaitingGameIdea,
+  getGameBuildControl,
+  queueWaitingGameIdea,
+  setGameBuildingEnabled,
+} from "../_core/game-build-control-service";
+
+const clientPlatformSchema = z.enum(["web", "native"]);
+const SITE_BRIEF_MAX = 400;
+
+function gamesGate(isPlatformOwner: boolean): void {
+  assertSectionEnabledForRequest("games", isPlatformOwner);
+}
+
+export const gamesRouter = router({
+  catalog: secureProcedure("games").query(({ ctx }) => {
+    gamesGate(ctx.isPlatformOwner);
+    const access = getGamesAccess({
+      userId: String(ctx.user.id),
+      email: ctx.user.email,
+      isPlatformOwner: ctx.isPlatformOwner,
+    });
+    return {
+      games: listPublicGames(),
+      drafts: access.canPlay ? listMemberDrafts(String(ctx.user.id)) : [],
+      access,
+      weekly: ctx.isPlatformOwner ? getWeeklySlot() : null,
+      buildControl: ctx.isPlatformOwner ? getGameBuildControl() : null,
+    };
+  }),
+
+  buildControl: ownerProcedure.query(() => getGameBuildControl()),
+
+  setBuildingEnabled: ownerProcedure
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(({ input }) => setGameBuildingEnabled(input.enabled)),
+
+  approveNextGame: ownerProcedure.mutation(() => approveNextPublicGame()),
+
+  queueGameIdea: ownerProcedure
+    .input(z.object({ idea: z.string().trim().min(8).max(GAME_IDEA_MAX) }))
+    .mutation(({ input }) => queueWaitingGameIdea(input.idea)),
+
+  dismissWaitingIdea: ownerProcedure
+    .input(z.object({ id: z.string().trim().min(4).max(64) }))
+    .mutation(({ input }) => dismissWaitingGameIdea(input.id)),
+
+  getPack: secureProcedure("games")
+    .input(z.object({ gameId: z.string().trim().min(3).max(64) }))
+    .query(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const spec = getPublicOrOwnedGame({
+        gameId: input.gameId,
+        userId: String(ctx.user.id),
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      return { spec, packJson: serializeGamePack(spec) };
+    }),
+
+  play: secureProcedure("games")
+    .input(z.object({ gameId: z.string().trim().min(3).max(64) }))
+    .query(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      const access = assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const spec = getPublicOrOwnedGame({
+        gameId: input.gameId,
+        userId: String(ctx.user.id),
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      return { spec, extraMoves: access.extraMoves };
+    }),
+
+  buildPrivate: secureProcedure("games")
+    .input(z.object({ idea: z.string().trim().min(8).max(GAME_IDEA_MAX) }))
+    .mutation(async ({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      try {
+        const spec = await buildPlayableSpecFromIdea({
+          idea: input.idea,
+          origin: "member",
+          isPlatformOwner: ctx.isPlatformOwner,
+        });
+        return saveMemberDraft({ userId: String(ctx.user.id), spec });
+      } catch (error) {
+        mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  buildThisWeek: ownerProcedure
+    .input(z.object({ idea: z.string().trim().min(8).max(GAME_IDEA_MAX) }))
+    .mutation(async ({ ctx, input }) => {
+      gamesGate(true);
+      try {
+        const ready = getGameBuildControl();
+        if (!ready.buildingEnabled || !ready.approvedNext) {
+          const control = queueWaitingGameIdea(input.idea);
+          return {
+            queued: true as const,
+            control,
+            message:
+              "Saved in Waiting. Turn building on and approve the next game, then build. The trial stays playable.",
+          };
+        }
+        const built = await buildWeeklyReview({
+          ownerUserId: String(ctx.user.id),
+          idea: input.idea,
+        });
+        return { queued: false as const, ...built, control: getGameBuildControl() };
+      } catch (error) {
+        mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  publishThisWeek: ownerProcedure.mutation(({ ctx }) => {
+    gamesGate(true);
+    return publishWeeklyReview({ ownerUserId: String(ctx.user.id) });
+  }),
+
+  publishSpec: ownerProcedure
+    .input(z.object({ specJson: z.string().trim().min(8).max(4000) }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(true);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(input.specJson);
+      } catch {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "That spec could not be read." });
+      }
+      return publishOwnerSpec({
+        ownerUserId: String(ctx.user.id),
+        spec: raw as Parameters<typeof publishOwnerSpec>[0]["spec"],
+      });
+    }),
+
+  buyExtraMoves: secureCheckoutProcedure("games")
+    .input(
+      z.object({
+        stateCode: billingStateSchema,
+        clientPlatform: clientPlatformSchema,
+        acceptedNoRefund: acceptedNoRefundSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      try {
+        const userId = String(ctx.user.id);
+        const priceCents = GAME_EXTRA_MOVES_CENTS;
+        if (ctx.isPlatformOwner) {
+          const extraMoves = grantExtraMoves(userId);
+          return {
+            ok: true as const,
+            complimentary: true,
+            extraMoves,
+            message: "Owner complimentary extra moves. No card charged.",
+          };
+        }
+        const liveCheckout = await redirectToLiveCheckout({
+          userId,
+          userEmail: ctx.user.email ?? "",
+          productName: extraMovesLabel(),
+          description: `${GAME_EXTRA_MOVES_COUNT} extra moves for UR Glow. Same $1 website checkout already on UR.`,
+          priceCents,
+          billingStateCode: input.stateCode,
+          successPath: "/games?paid=1",
+          cancelPath: "/games?paid=0",
+          metadata: {
+            kind: "game_extra_moves",
+            priceCents: String(priceCents),
+          },
+        });
+        if (liveCheckout) return { ok: true as const, ...liveCheckout };
+        assertSimulatedPurchaseAllowed();
+        assertPaymentChannelAllowed({
+          subtotalCents: priceCents,
+          clientPlatform: input.clientPlatform,
+        });
+        assertAndRecordNoRefundAck({
+          userId,
+          userEmail: ctx.user.email ?? undefined,
+          sku: "game.extra_moves",
+          amountCents: priceCents,
+          acceptedNoRefund: true,
+          ipAddress: ctx.ip,
+        });
+        const extraMoves = grantExtraMoves(userId);
+        return {
+          ok: true as const,
+          complimentary: false,
+          extraMoves,
+          message: `${extraMovesLabel()} added.`,
+          paymentChannel: paymentChannelNote(priceCents),
+        };
+      } catch (error) {
+        mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  useExtraMoves: secureProcedure("games").mutation(({ ctx }) => {
+    gamesGate(ctx.isPlatformOwner);
+    assertCanPlayGames({
+      userId: String(ctx.user.id),
+      email: ctx.user.email,
+      isPlatformOwner: ctx.isPlatformOwner,
+    });
+    const added = claimExtraMoves(String(ctx.user.id));
+    return { added };
+  }),
+
+  requestWebsite: secureProcedure("games")
+    .input(z.object({ brief: z.string().trim().min(12).max(SITE_BRIEF_MAX) }))
+    .mutation(async ({ ctx, input }) => {
+      assertSectionEnabledForRequest("forge_sandbox", ctx.isPlatformOwner);
+      assertAiEntitled({
+        userId: ctx.user.id,
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+        feature: "ai_sandbox",
+        creatorId: "ai-coder-001",
+      });
+      try {
+        return await createWebsiteDraftForPerson({
+          userId: String(ctx.user.id),
+          isPlatformOwner: ctx.isPlatformOwner,
+          brief: sanitizeUserText(input.brief, SITE_BRIEF_MAX),
+        });
+      } catch (error) {
+        mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  myWebsiteRequests: secureProcedure("games").query(({ ctx }) => {
+    return listWebsiteRequestsForUser(String(ctx.user.id));
+  }),
+
+  askOwnerToPublishWebsite: secureProcedure("games")
+    .input(z.object({ requestId: z.string().trim().min(6).max(64) }))
+    .mutation(({ ctx, input }) =>
+      askOwnerToPublishWebsite({ userId: String(ctx.user.id), requestId: input.requestId }),
+    ),
+
+  listWebsiteRequests: ownerProcedure.query(() => listWebsiteRequestsForOwner()),
+
+  reviewWebsiteRequest: ownerProcedure
+    .input(z.object({ requestId: z.string().trim().min(6).max(64), approve: z.boolean() }))
+    .mutation(({ input }) => ownerReviewWebsiteRequest(input)),
+});

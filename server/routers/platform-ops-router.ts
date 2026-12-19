@@ -44,6 +44,7 @@ import {
 } from "../_core/social-publisher-service";
 import { SOCIAL_NETWORKS } from "../../lib/social-publisher-types";
 import { loadOwnerMoneySheet } from "../_core/owner-money-sheet-service";
+import { getOwnerApiSpendSnapshot } from "../_core/owner-api-spend-service";
 import {
   getOwnerCommandCenterSnapshot,
   hydrateOwnerCommandCenter,
@@ -540,6 +541,8 @@ export const platformOpsRouter = router({
     ),
 
   getMoneySheet: ownerProcedure.query(() => loadOwnerMoneySheet()),
+
+  getOwnerApiSpend: ownerProcedure.query(() => getOwnerApiSpendSnapshot()),
 
   listOwnerPriceCatalog: ownerProcedure.query(() => listOwnerPriceCatalog()),
 

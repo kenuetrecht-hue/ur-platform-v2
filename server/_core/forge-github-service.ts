@@ -3,7 +3,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { ENV } from "./env";
+import { getUserGithubToken } from "./site-connect-service";
 
 type GitHubLink = {
   token: string;
@@ -30,10 +30,9 @@ async function ghFetch(token: string, path: string, init?: RequestInit) {
     },
   });
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: `GitHub API error (${res.status}): ${body.slice(0, 200)}`,
+      message: "GitHub did not accept that request.",
     });
   }
   return res.json();
@@ -42,15 +41,14 @@ async function ghFetch(token: string, path: string, init?: RequestInit) {
 export async function connectForgeGitHub(params: {
   userId: string;
   specialist: "coder" | "game";
-  token?: string;
   owner: string;
   repo: string;
 }): Promise<{ ok: true; owner: string; repo: string; defaultBranch: string }> {
-  const token = params.token?.trim() || ENV.githubToken;
+  const token = getUserGithubToken(params.userId);
   if (!token) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: "Set GITHUB_TOKEN in server .env or pass a personal access token.",
+      message: "Connect your own GitHub first. GitHub will ask you to sign in there.",
     });
   }
 

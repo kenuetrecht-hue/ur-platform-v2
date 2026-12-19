@@ -60,6 +60,7 @@ export const HOME_STUDIO_DOORS: HomeDoor[] = [
   { id: "face-filters", label: "Face filters", emoji: "📸", href: "/face-filters" },
   { id: "lab3d", label: "3D Workspace", emoji: "⬡", href: "/3d-workspace" },
   { id: "playroom", label: "AI Playroom", emoji: "🎮", href: "/playroom" },
+  { id: "games", label: "UR Games", emoji: "🕹️", href: "/games" },
 ];
 
 export const HOME_MAIN_DOORS: HomeDoor[] = [
@@ -71,6 +72,7 @@ export const HOME_MAIN_DOORS: HomeDoor[] = [
   { id: "emanual", label: "E-manual", emoji: "📘", href: "/e-manual" },
   { id: "learn", label: "Learn", emoji: "🎓", href: "/learn" },
   { id: "contentmate", label: "ContentMate", emoji: "✨", href: { pathname: "/ais", params: { group: "platform", ai: "contentmate" } } },
+  { id: "games", label: "UR Games", emoji: "🕹️", href: "/games" },
   { id: "techbuilder", label: "TechBuilder", emoji: "💻", href: { pathname: "/ais", params: { group: "platform", ai: "ai-coder-001", surface: "build" } } },
   { id: "author", label: "Author Muse", emoji: "📚", href: { pathname: "/ais", params: { group: "creative", ai: "ai-author-001" } } },
   { id: "songwriter", label: "Songwriter", emoji: "✍️", href: { pathname: "/ais", params: { group: "creative", ai: "ai-songwriter-001" } } },

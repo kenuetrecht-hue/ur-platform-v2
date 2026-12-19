@@ -53,6 +53,8 @@ import { ageKycRouter } from "./routers/age-kyc-router";
 import { conductRouter } from "./routers/conduct-router";
 import { memberSafetyRouter } from "./routers/member-safety-router";
 import { specialistToolsRouter } from "./routers/specialist-tools-router";
+import { gamesRouter } from "./routers/games-router";
+import { siteConnectRouter } from "./routers/site-connect-router";
 import { destroyAllSessionsForUser } from "./_core/forge-session-manager";
 import { getAgeKycPublicStatus } from "./_core/age-kyc-service";
 import { isSupabaseAuthReachable } from "./supabase-auth";
@@ -276,6 +278,8 @@ export const appRouter = router({
   conduct: conductRouter,
   memberSafety: memberSafetyRouter,
   specialistTools: specialistToolsRouter,
+  games: gamesRouter,
+  siteConnect: siteConnectRouter,
 });
 
 export type AppRouter = typeof appRouter;

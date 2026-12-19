@@ -29,6 +29,7 @@ import { grantOfficeAgent } from "./office-agent-service";
 import { grantFaceFilterPass } from "./face-filter-pass-service";
 import { grantFeedPin } from "./social-feed-service";
 import { FEED_PIN_CENTS } from "../../lib/social-money";
+import { grantExtraMoves } from "./games-access-service";
 
 const PLATFORM_KINDS = new Set([
   "usage_credit",
@@ -52,6 +53,7 @@ const PLATFORM_KINDS = new Set([
   "office_agent",
   "face_filter_pass",
   "feed_pin",
+  "game_extra_moves",
 ]);
 
 function emailOf(metadata: Record<string, string>): string {
@@ -213,6 +215,9 @@ export function fulfillPlatformPurchase(
         userId,
         planId: metadata.planId === "month" ? "month" : "week",
       });
+      return { handled: true, ignored: false };
+    case "game_extra_moves":
+      grantExtraMoves(userId);
       return { handled: true, ignored: false };
     case "feed_pin":
       try {

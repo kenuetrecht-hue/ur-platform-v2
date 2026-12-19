@@ -17,6 +17,7 @@ export const PLATFORM_SECTION_IDS = [
   "jobsite",
   "ur_world",
   "music_studio",
+  "games",
 ] as const;
 
 export type PlatformSectionId = (typeof PLATFORM_SECTION_IDS)[number];
@@ -107,6 +108,12 @@ export const PLATFORM_SECTION_CATALOG: PlatformSectionMeta[] = [
     description: "Beat grid, lyrics pad, and Musician / Songwriter desks",
     routes: ["/music-studio"],
   },
+  {
+    id: "games",
+    label: "UR Games",
+    description: "UR-themed match games, weekly owner publish, phone download packs",
+    routes: ["/games"],
+  },
 ];
 
 export function isPlatformSectionId(value: string): value is PlatformSectionId {
@@ -135,6 +142,7 @@ export function inferSectionFromOpsText(text: string): PlatformSectionId | null 
     return "jobsite";
   }
   if (/music studio|beat studio|music-studio|make beats/.test(lower)) return "music_studio";
+  if (/\/games\b|games page|ur games|ur glow|match-3|match 3|pulse orbs/.test(lower)) return "games";
   return null;
 }
 

@@ -5,6 +5,7 @@ import { SANDBOX_TIERS } from "../server/_core/coder-sandbox-service";
 import { GAME_SANDBOX_TIERS } from "../server/_core/game-dev-sandbox-service";
 import { saveMemberBuild } from "../server/_core/member-builder-service";
 import { getCreativeSelfPacedPath } from "../server/_core/creative-arts-teaching-curriculum";
+import { readFileSync } from "fs";
 
 describe("sandbox layers", () => {
   it("sells three sizes at 0, 9.99, and 24.99", () => {
@@ -16,6 +17,15 @@ describe("sandbox layers", () => {
     expect(GAME_SANDBOX_TIERS.builder.upgradePriceUsd).toBe(9.99);
     expect(GAME_SANDBOX_TIERS.studio.upgradePriceUsd).toBe(24.99);
     expect(GAME_SANDBOX_TIERS.enterprise.upgradePriceUsd).toBeNull();
+  });
+
+  it("charges the full target sandbox price at checkout", () => {
+    const coder = readFileSync("server/_core/coder-sandbox-payments.ts", "utf8");
+    const game = readFileSync("server/routers/game-dev-sandbox-router.ts", "utf8");
+    expect(coder).toContain("Math.round(tier.upgradePriceUsd * 100)");
+    expect(game).toContain("Math.round(tier.upgradePriceUsd * 100)");
+    expect(coder).not.toContain("sandboxUpgradeChargeCents");
+    expect(game).not.toContain("sandboxUpgradeChargeCents");
   });
 
   it("gives Large more room than Medium", () => {

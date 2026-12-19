@@ -13,6 +13,7 @@ import { useColors } from "@/hooks/use-colors";
 import { brandWhiteChip } from "@/lib/brand-theme";
 import { trpc } from "@/lib/trpc";
 import { isGameForge } from "@/lib/forge-specialists";
+import { SiteConnectPanel } from "@/components/site-connect-panel";
 
 export type ForgeBuildToolsPanelProps = {
   creatorId: string;
@@ -123,7 +124,6 @@ export function ForgeBuildToolsPanel({
   const [deploySteps, setDeploySteps] = useState<string | null>(null);
   const [ghOwner, setGhOwner] = useState("");
   const [ghRepo, setGhRepo] = useState("");
-  const [ghToken, setGhToken] = useState("");
   const [publicRepoUrl, setPublicRepoUrl] = useState("");
   const [importNote, setImportNote] = useState<string | null>(null);
   const [loopNote, setLoopNote] = useState<string | null>(null);
@@ -329,7 +329,7 @@ export function ForgeBuildToolsPanel({
       <View style={[styles.card, { backgroundColor: `${colors.primary}12`, borderColor: colors.primary }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>🤖 Build agent (Manus-style)</Text>
         <Text style={{ color: colors.muted, fontSize: 11, marginTop: 4 }}>
-          Plans, proposes file changes, tests, and previews — up to 5 steps.
+          Plans, writes files, fixes reported errors, and shows a preview — up to 5 steps. The Simple website template is for people who asked for a site. Public posting still waits for the owner.
         </Text>
         <TextInput
           value={agentGoal}
@@ -662,6 +662,10 @@ export function ForgeBuildToolsPanel({
       {/* GitHub */}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>🔗 GitHub sync</Text>
+        <SiteConnectPanel
+          returnTo="/ais"
+          autoHint="This builder uses your own GitHub. Tap Connect GitHub and GitHub will ask you to sign in there."
+        />
         {githubStatus.data?.connected ? (
           <Text style={{ color: colors.primary, fontSize: 12, marginTop: 4 }}>
             Connected: {githubStatus.data.owner}/{githubStatus.data.repo}
@@ -671,23 +675,17 @@ export function ForgeBuildToolsPanel({
             <TextInput
               value={ghOwner}
               onChangeText={setGhOwner}
-              placeholder="owner"
+              placeholder="your GitHub owner name"
               placeholderTextColor={colors.muted}
+              maxLength={100}
               style={[styles.input, { color: colors.foreground, borderColor: colors.border, marginTop: 6 }]}
             />
             <TextInput
               value={ghRepo}
               onChangeText={setGhRepo}
-              placeholder="repo"
+              placeholder="your repo name"
               placeholderTextColor={colors.muted}
-              style={[styles.input, { color: colors.foreground, borderColor: colors.border, marginTop: 6 }]}
-            />
-            <TextInput
-              value={ghToken}
-              onChangeText={setGhToken}
-              placeholder="GitHub token (optional if GITHUB_TOKEN in .env)"
-              placeholderTextColor={colors.muted}
-              secureTextEntry
+              maxLength={100}
               style={[styles.input, { color: colors.foreground, borderColor: colors.border, marginTop: 6 }]}
             />
             <Pressable
@@ -696,13 +694,12 @@ export function ForgeBuildToolsPanel({
                   specialist,
                   owner: ghOwner.trim(),
                   repo: ghRepo.trim(),
-                  token: ghToken.trim() || undefined,
                 })
               }
               disabled={githubConnect.isPending}
               style={[styles.btn, { backgroundColor: colors.primary, marginTop: 8 }]}
             >
-              <Text style={styles.btnText}>Connect repo</Text>
+              <Text style={styles.btnText}>Use this repo</Text>
             </Pressable>
           </>
         )}

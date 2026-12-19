@@ -46,7 +46,7 @@ Security is the top priority. Every line of server and client code must follow t
 
 ## Namespaces (isolated rate limits + circuit breakers)
 
-`chat`, `aiLanguage`, `aiCreators`, `webSearch`, `loyalty`, `ai`, `stamps`, `voiceProperty`, `ai3dSpecialist`, `aiRealEstate`, `auth`, `system`
+`chat`, `aiLanguage`, `aiCreators`, `webSearch`, `loyalty`, `ai`, `stamps`, `voiceProperty`, `ai3dSpecialist`, `aiRealEstate`, `auth`, `system`, `games`
 
 ## Secrets & config
 

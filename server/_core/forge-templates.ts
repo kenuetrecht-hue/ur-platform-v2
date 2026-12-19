@@ -6,6 +6,7 @@ export type ForgeTemplateId =
   | "expo-app"
   | "expo-mobile-game"
   | "next-trpc"
+  | "static-website"
   | "godot-2d"
   | "unity-2d"
   | "html5-game"
@@ -76,6 +77,87 @@ jobs:
         with: { node-version: "20" }
       - run: npm ci || npm install
       - run: npm test
+`,
+    },
+  ],
+};
+
+const STATIC_WEBSITE: ForgeTemplate = {
+  id: "static-website",
+  label: "Simple website",
+  description: "A small HTML/CSS site people can review in preview before the owner posts it.",
+  specialist: "coder",
+  framework: "HTML website",
+  files: [
+    {
+      path: "index.html",
+      content: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Site draft</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Draft</p>
+    <h1>Your site draft</h1>
+    <p>TechBuilder will fill this from your request. Review it here. The platform owner approves before it goes public.</p>
+  </header>
+  <main>
+    <section>
+      <h2>What this page is for</h2>
+      <p>Tell people who you are and what you offer. Keep it short.</p>
+    </section>
+    <section>
+      <h2>How to reach you</h2>
+      <p>Add a real email or phone when you are ready.</p>
+    </section>
+  </main>
+  <script src="site.js"></script>
+</body>
+</html>
+`,
+    },
+    {
+      path: "styles.css",
+      content: `body { font-family: system-ui, sans-serif; margin: 0; background: #07080d; color: #e2e8f0; }
+header, main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+.eyebrow { letter-spacing: 0.12em; text-transform: uppercase; color: #a5b4fc; font-size: 12px; }
+h1 { font-size: 32px; margin: 8px 0; }
+section { background: #111827; border-radius: 16px; padding: 16px; margin-top: 12px; }
+`,
+    },
+    {
+      path: "site.js",
+      content: `document.documentElement.dataset.ready = "1";
+(function () {
+  var key = "site.notifications.choice.v1";
+  var saved = "";
+  try { saved = localStorage.getItem(key) || ""; } catch (e) { saved = ""; }
+  if (saved === "yes" || saved === "no") return;
+  var bar = document.createElement("div");
+  bar.setAttribute("role", "dialog");
+  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;background:#111827;color:#e2e8f0;padding:12px;border-radius:12px;font-family:system-ui,sans-serif";
+  bar.innerHTML = "<p>Allow notifications from this website?</p>";
+  function choose(value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+    if (value === "yes" && typeof Notification !== "undefined") {
+      Notification.requestPermission();
+    }
+    bar.remove();
+  }
+  var yes = document.createElement("button");
+  yes.textContent = "Yes";
+  yes.onclick = function () { choose("yes"); };
+  var no = document.createElement("button");
+  no.textContent = "No";
+  no.onclick = function () { choose("no"); };
+  bar.appendChild(yes);
+  bar.appendChild(no);
+  document.body.appendChild(bar);
+})();
 `,
     },
   ],
@@ -436,6 +518,7 @@ export const FORGE_TEMPLATES: Record<ForgeTemplateId, ForgeTemplate> = {
   "expo-app": EXPO_APP,
   "expo-mobile-game": EXPO_MOBILE_GAME,
   "next-trpc": NEXT_TRPC,
+  "static-website": STATIC_WEBSITE,
   "godot-2d": GODOT_2D,
   "unity-2d": UNITY_2D,
   "html5-game": HTML5_GAME,

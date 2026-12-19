@@ -18,6 +18,7 @@ import { OwnerMemberCensusPanel } from "@/components/owner-member-census-panel";
 import { VisitorTrailPanel } from "@/components/visitor-trail-panel";
 import { OwnerComplimentaryTextAccessPanel } from "@/components/owner-complimentary-text-access-panel";
 import { LandingDemoConversionStatsPanel } from "@/components/landing-demo-conversion-stats-panel";
+import { OwnerGamesBoardPanel } from "@/components/owner-games-board-panel";
 import { AdminDashboard } from "@/components/admin-dashboard";
 import { AppPressable } from "@/components/app-pressable";
 import { useAuth } from "@/lib/auth-context";
@@ -74,6 +75,7 @@ export default function OwnerOpsScreen() {
           { label: "All AIs", kind: "href", href: ADMIN_QUICK_HREFS.allAis },
           { label: "3D Lab", kind: "href", href: ADMIN_QUICK_HREFS.lab3d },
           { label: "UR World", kind: "href", href: ADMIN_QUICK_HREFS.world },
+          { label: "UR Games", kind: "href", href: ADMIN_QUICK_HREFS.games },
         ] satisfies QuickAction[])
       : []),
     { label: "Create", kind: "href", href: ADMIN_QUICK_HREFS.create },
@@ -127,6 +129,7 @@ export default function OwnerOpsScreen() {
           <OwnerSigninResetPanel />
         </>
       ) : null}
+      {isPlatformOwner && opsTab === "games" ? <OwnerGamesBoardPanel /> : null}
       {isPlatformOwner && opsTab === "more" ? (
         <>
           <FairShowOwnerPanel />
@@ -187,7 +190,7 @@ export default function OwnerOpsScreen() {
             {OWNER_OPS_TAB_ROWS.map((row, index) => (
               <HubTabBar
                 key={`owner-ops-row-${index}`}
-                tabs={[...row]}
+                tabs={[...row].filter((tab) => isPlatformOwner || tab.id !== "games")}
                 activeId={opsTab}
                 onSelect={(id) => setOpsTab(id as OwnerOpsTabId)}
               />

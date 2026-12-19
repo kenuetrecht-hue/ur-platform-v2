@@ -9,6 +9,7 @@ import {
   getContentmateGeminiApiKey,
   isContentmateGeminiConfigured,
 } from "./secrets";
+import { recordOwnerApiCall } from "./owner-api-spend-service";
 
 export type GoogleChatRole = "user" | "assistant";
 
@@ -596,10 +597,14 @@ export async function generateGoogleChatReply(
   const safe = sanitizeParams(params);
 
   if (useGeminiApiKey()) {
-    return generateChatViaGeminiApiKey(safe);
+    const result = await generateChatViaGeminiApiKey(safe);
+    recordOwnerApiCall("gemini_chat");
+    return result;
   }
 
-  return generateChatViaVertex(safe);
+  const result = await generateChatViaVertex(safe);
+  recordOwnerApiCall("gemini_chat");
+  return result;
 }
 
 export async function generateImagenImages(
@@ -654,6 +659,7 @@ export async function generateImagenImages(
     throw new InternalServiceError("EMPTY_RESPONSE");
   }
 
+  recordOwnerApiCall("gemini_image");
   return { images, model: ENV.googleImagenModel };
 }
 
@@ -756,6 +762,7 @@ export async function generateGeminiApiImages(
     }
     const images = readGeminiGeneratedImages(body);
     if (images.length > 0) {
+      recordOwnerApiCall("gemini_image");
       return { images, model };
     }
   }

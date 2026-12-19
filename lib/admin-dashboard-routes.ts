@@ -18,4 +18,5 @@ export const ADMIN_QUICK_HREFS = {
   world: "/world",
   create: "/(tabs)/create",
   discover: "/(tabs)/discover",
+  games: "/games",
 } as const;

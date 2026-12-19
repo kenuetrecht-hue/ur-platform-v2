@@ -37,6 +37,8 @@ export type ApiNamespace =
   | "video"
   | "calls"
   | "safety"
+  | "games"
+  | "siteConnect"
   | "default";
 
 type WindowBucket = {
@@ -90,6 +92,8 @@ const NAMESPACE_USER_LIMITS: Record<ApiNamespace, number> = {
   // A call polls the room and sends a heartbeat for as long as it lasts.
   calls: 20_000,
   safety: 30,
+  games: 80,
+  siteConnect: 40,
   default: 500,
 };
 

@@ -10,6 +10,7 @@ export const OWNER_OPS_TAB_IDS = [
   "conduct",
   "money",
   "security",
+  "games",
   "more",
 ] as const;
 
@@ -27,6 +28,7 @@ export const OWNER_OPS_TABS: { id: OwnerOpsTabId; label: string; emoji: string }
   { id: "conduct", label: "Conduct", emoji: "⚖️" },
   { id: "money", label: "Money", emoji: "💳" },
   { id: "security", label: "Security", emoji: "🔒" },
+  { id: "games", label: "UR Games", emoji: "🕹️" },
   { id: "more", label: "More", emoji: "📌" },
 ];
 

@@ -5,6 +5,7 @@ import net from "net";
 import dns from "dns/promises";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { registerSiteConnectRoutes } from "./site-connect-routes";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -44,6 +45,13 @@ import { hydrateRecentAiUserMemory } from "./ai-user-memory-persistence";
 import { hydrateAccessGrantsFromDatabase, hydratePaidMembershipsFromDatabase } from "./access-entitlements";
 import { hydrateAiFeedMutesFromDatabase } from "./ai-free-board-service";
 import { hydrateAiSubscriptionsFromDatabase } from "./ai-subscription-service";
+import { hydrateGamesCatalogFromDatabase } from "./games-catalog-service";
+import { hydrateGameUnlocksFromDatabase } from "./games-access-service";
+import { hydrateGameBuildControlFromDatabase } from "./game-build-control-service";
+import { hydrateWebsiteRequestsFromDatabase } from "./website-request-service";
+import { hydrateOwnerApiSpendFromDatabase } from "./owner-api-spend-service";
+import { hydrateSiteConnectionsFromDatabase } from "./site-connect-service";
+import { hydrateNotificationChoicesFromDatabase } from "./site-notification-choice-service";
 import { startPlatformOpsMonitor } from "./platform-ops-monitor";
 import { startAiFreeBoardPublisher } from "./ai-free-board-service";
 import { isPayloadTooLargeError, jsonBodyLimitForPath } from "./json-body-limit";
@@ -158,6 +166,7 @@ async function startServer() {
 
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  registerSiteConnectRoutes(app);
   registerAgeKycFastRoute(app);
   registerOwnerSocialUploadRoute(app);
   registerMemberFeedUploadRoute(app);
@@ -322,6 +331,13 @@ async function startServer() {
   void import("./mux-video-engine").then((mod) => mod.hydrateMuxLibraryFromDatabase());
   void hydrateAiFeedMutesFromDatabase();
   void hydrateAiSubscriptionsFromDatabase();
+  void hydrateGamesCatalogFromDatabase();
+  void hydrateGameUnlocksFromDatabase();
+  void hydrateGameBuildControlFromDatabase();
+  void hydrateWebsiteRequestsFromDatabase();
+  void hydrateOwnerApiSpendFromDatabase();
+  void hydrateSiteConnectionsFromDatabase();
+  void hydrateNotificationChoicesFromDatabase();
   startPlatformOpsMonitor();
   startAiFreeBoardPublisher();
   console.log(

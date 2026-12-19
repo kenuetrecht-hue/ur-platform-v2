@@ -26,5 +26,6 @@ describe("admin dashboard routes", () => {
     expect(ADMIN_QUICK_HREFS.world).toBe("/world");
     expect(ADMIN_QUICK_HREFS.create).toBe("/(tabs)/create");
     expect(ADMIN_QUICK_HREFS.discover).toBe("/(tabs)/discover");
+    expect(ADMIN_QUICK_HREFS.games).toBe("/games");
   });
 });

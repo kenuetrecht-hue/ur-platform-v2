@@ -22,6 +22,7 @@ describe("owner ops tabs", () => {
       "conduct",
       "money",
       "security",
+      "games",
       "more",
     ]);
     expect(OWNER_OPS_TAB_ROWS).toHaveLength(2);
@@ -57,6 +58,8 @@ describe("owner ops tabs", () => {
     expect(ops).toContain("OwnerMemberCensusPanel");
     expect(ops).toContain("OwnerComplimentaryTextAccessPanel");
     expect(ops).toContain("OwnerSigninResetPanel");
+    expect(ops).toContain("OwnerGamesBoardPanel");
+    expect(ops).toContain('tab.id !== "games"');
     expect(ops).toContain('desk={consoleDesk}');
     expect(consoleSource).toContain('desk = "all"');
     expect(consoleSource).toContain("showOwnerOpsDesk");

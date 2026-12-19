@@ -38,6 +38,7 @@ const templateIdSchema = z.enum([
   "expo-app",
   "expo-mobile-game",
   "next-trpc",
+  "static-website",
   "godot-2d",
   "unity-2d",
   "html5-game",
@@ -264,7 +265,6 @@ export const forgeAgentRouter = router({
         specialist: specialistSchema,
         owner: z.string().min(1).max(100),
         repo: z.string().min(1).max(100),
-        token: z.string().max(200).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -274,7 +274,6 @@ export const forgeAgentRouter = router({
         specialist: input.specialist,
         owner: input.owner,
         repo: input.repo,
-        token: input.token,
       });
     }),
 

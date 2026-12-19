@@ -36,11 +36,13 @@ function findEntryPoints(project: SandboxProject): string[] {
   const candidates = [
     "App.tsx",
     "App.jsx",
+    "index.html",
     "index.tsx",
     "index.ts",
     "index.js",
     "src/App.tsx",
     "src/index.tsx",
+    "src/app/page.tsx",
     "app/_layout.tsx",
   ];
   const paths = new Set(project.files.map((f) => f.path));
