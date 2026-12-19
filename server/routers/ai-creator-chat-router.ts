@@ -8,7 +8,6 @@ import { getCreatorHiveProfile } from "../_core/ai-hive-orchestrator";
 import { getHiveCapabilities } from "../_core/ai-hive-capabilities";
 import { assertAndConsumeStewardAdBudget } from "../_core/steward-ad-budget-service";
 import { generateImage } from "../_core/imageGeneration";
-import { ENV } from "../_core/env";
 import { chatAttachmentSchema, sanitizeChatAttachments } from "../_core/chat-attachment-service";
 import { isOwnerOnlyPlatformAi, canChatOwnerOpsAi, canChatBusinessSteward, canChatWorldDirector } from "../_core/platform-ops-ai";
 import { getAdminAccessForUser } from "../_core/admin-access-service";
@@ -38,7 +37,7 @@ import {
   listAiChatMessages,
   loadAiChatHistoryForModel,
 } from "../_core/ai-chat-persistence-service";
-import { mapServiceErrorToTrpc } from "../_core/service-errors";
+import { InternalServiceError, mapServiceErrorToTrpc } from "../_core/service-errors";
 import {
   approveOfficeAgentBill,
   fileOfficeAgentBill,
@@ -452,14 +451,6 @@ export const aiCreatorChatRouter = router({
         creatorId: input.creatorId,
       });
 
-      if (!ENV.googleCloudProject) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message:
-            "Image generation requires GOOGLE_CLOUD_PROJECT (Vertex AI Imagen). Text chat works with a Gemini API key alone.",
-        });
-      }
-
       try {
         assertUserCanUseAi(String(ctx.user.id), ctx.isPlatformOwner);
         assertNoAiTakeoverInMessage(input.prompt, ctx.isPlatformOwner);
@@ -484,6 +475,15 @@ export const aiCreatorChatRouter = router({
           creatorId: input.creatorId,
         };
       } catch (error) {
+        if (error instanceof InternalServiceError && error.message !== error.code) {
+          const code =
+            error.code === "RATE_LIMITED"
+              ? "TOO_MANY_REQUESTS"
+              : error.code === "NOT_CONFIGURED" || error.code === "INVALID_API_KEY"
+                ? "PRECONDITION_FAILED"
+                : "BAD_GATEWAY";
+          throw new TRPCError({ code, message: error.message });
+        }
         throw mapServiceErrorToTrpc(error);
       }
     }),

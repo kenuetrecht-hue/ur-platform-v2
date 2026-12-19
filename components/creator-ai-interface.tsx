@@ -182,6 +182,8 @@ export function CreatorAIInterface({
   const [speechHint, setSpeechHint] = useState<string | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<PickedChatAttachment[]>([]);
   const [imageGenPrompt, setImageGenPrompt] = useState("");
+  const [paintPictureUrl, setPaintPictureUrl] = useState<string | null>(null);
+  const [paintNote, setPaintNote] = useState<string | null>(null);
   const [showImageGen, setShowImageGen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hiveMode, setHiveMode] = useState(false);
@@ -555,6 +557,7 @@ export function CreatorAIInterface({
     if (!prompt || !supportsImageGen || imageGenMutation.isPending || loading) return;
 
     setLoading(true);
+    setPaintNote(null);
     setSendStatus("Generating image…");
     setMessages((prev) => [...prev, makeMessage("user", `Generate image: ${prompt}`)]);
 
@@ -564,22 +567,27 @@ export function CreatorAIInterface({
         prompt,
         aspectRatio: "1:1",
       });
+      if (!result.url) {
+        throw new Error("The picture came back empty. Try again.");
+      }
+      setPaintPictureUrl(result.url);
+      setPaintNote(null);
       setMessages((prev) => [
         ...prev,
         {
-          ...makeMessage("ai", "Here is your generated image. You own the prompt; verify rights before commercial use."),
+          ...makeMessage("ai", "Here is the picture."),
           generatedImageUrl: result.url,
         },
       ]);
-      setImageGenPrompt("");
-      setShowImageGen(false);
       setSendStatus(null);
     } catch (error) {
+      const note = formatChatError(error);
+      setPaintNote(note);
       setMessages((prev) => [
         ...prev,
-        makeMessage("ai", formatChatError(error)),
+        makeMessage("ai", note),
       ]);
-      setSendStatus(formatChatError(error).slice(0, 120));
+      setSendStatus(note.slice(0, 120));
     } finally {
       setLoading(false);
       scrollToBottom();
@@ -912,26 +920,34 @@ export function CreatorAIInterface({
             ) : null}
             {toolTab === "assign" ? <StewardAssignPanel /> : null}
             {toolTab === "paint" ? (
-              <View style={{ padding: 12, gap: 8 }}>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8 }}>
                 <Text style={{ color: colors.foreground, fontWeight: "800" }}>Paint</Text>
                 <ChatComposerInput
                   style={[styles.input, { color: colors.foreground, backgroundColor: colors.surface, borderColor: colors.border }]}
                   placeholder="Describe the image to generate…"
                   placeholderTextColor={colors.muted}
                   value={imageGenPrompt}
-                  onChangeText={setImageGenPrompt}
+                  onChangeText={(text) => {
+                    setImageGenPrompt(text);
+                    setPaintNote(null);
+                  }}
                   maxLength={2000}
                 />
                 <AppPressable
                   onPress={() => void generateImageFromPrompt()}
-                  disabled={loading || imageGenMutation.isPending}
-                  style={{ backgroundColor: colors.primary, borderRadius: 8, padding: 10 }}
+                  disabled={loading || imageGenMutation.isPending || !imageGenPrompt.trim()}
+                  style={{ backgroundColor: colors.primary, borderRadius: 8, padding: 10, opacity: imageGenPrompt.trim() ? 1 : 0.6 }}
                 >
                   <Text style={{ color: "#fff", fontWeight: "800", textAlign: "center" }}>
-                    {imageGenMutation.isPending ? "Generating…" : "Generate image"}
+                    {imageGenMutation.isPending ? "Drawing…" : "Generate image"}
                   </Text>
                 </AppPressable>
-              </View>
+                {imageGenMutation.isPending ? <ActivityIndicator color={colors.primary} /> : null}
+                {paintNote ? (
+                  <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 20 }}>{paintNote}</Text>
+                ) : null}
+                {paintPictureUrl ? <AiChatMessageMedia generatedImageUrl={paintPictureUrl} /> : null}
+              </ScrollView>
             ) : null}
             {toolTab === "hive" ? (
               <View style={{ padding: 12, gap: 8 }}>

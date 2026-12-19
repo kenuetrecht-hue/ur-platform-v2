@@ -657,6 +657,115 @@ export async function generateImagenImages(
   return { images, model: ENV.googleImagenModel };
 }
 
+/** Image models that work with the Gemini API key. Vertex Imagen is separate. */
+export const GEMINI_IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"] as const;
+
+type GeneratedImageBytes = { base64: string; mimeType: string };
+
+export function readGeminiGeneratedImages(body: unknown): GeneratedImageBytes[] {
+  const root = body as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { mimeType?: string; data?: string };
+          inline_data?: { mimeType?: string; mime_type?: string; data?: string };
+        }>;
+      };
+    }>;
+    predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
+  };
+  const images: GeneratedImageBytes[] = [];
+  for (const candidate of root.candidates ?? []) {
+    for (const part of candidate.content?.parts ?? []) {
+      const inline = part.inlineData ?? part.inline_data;
+      const data = inline?.data?.replace(/\s/g, "") ?? "";
+      if (!data) continue;
+      const mimeType =
+        inline?.mimeType ||
+        (inline && "mime_type" in inline ? inline.mime_type : undefined) ||
+        "image/png";
+      images.push({ base64: data, mimeType });
+    }
+  }
+  if (images.length > 0) return images;
+  return (root.predictions ?? [])
+    .filter((row) => row.bytesBase64Encoded)
+    .map((row) => ({
+      base64: row.bytesBase64Encoded!,
+      mimeType: row.mimeType ?? "image/png",
+    }));
+}
+
+function geminiImageBlocked(body: unknown): boolean {
+  const root = body as { candidates?: Array<{ finishReason?: string }> };
+  const reason = root.candidates?.[0]?.finishReason ?? "";
+  return /SAFETY|BLOCK/i.test(reason);
+}
+
+/**
+ * Draw with the same Gemini API key used for chat. Tries each image model
+ * until one returns a picture. Does not log the prompt or the key.
+ */
+export async function generateGeminiApiImages(
+  params: ImagenGenerateParams,
+): Promise<ImagenGenerateResult> {
+  const apiKey = getContentmateGeminiApiKey();
+  if (!apiKey) {
+    throw new InternalServiceError("NOT_CONFIGURED", "Image drawing is not ready yet.");
+  }
+  const prompt = sanitizeModelPrompt(params.prompt, MAX_PROMPT_LENGTH);
+  if (!prompt) {
+    throw new InternalServiceError("UPSTREAM_FAILED", "Type what you want drawn.");
+  }
+
+  let sawMissingModel = false;
+  for (const model of GEMINI_IMAGE_MODELS) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
+        }),
+      },
+    );
+
+    if (response.status === 429) {
+      throw new InternalServiceError("RATE_LIMITED", "The picture desk is busy. Wait a minute, then try again.");
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new InternalServiceError("INVALID_API_KEY", "Image drawing is not ready yet.");
+    }
+    if (response.status === 404) {
+      sawMissingModel = true;
+      continue;
+    }
+    if (!response.ok) {
+      console.error(`[google-ai] image upstream error: ${response.status}`);
+      throw new InternalServiceError("UPSTREAM_FAILED", "The picture could not be drawn. Try again.");
+    }
+
+    const body: unknown = await response.json();
+    if (geminiImageBlocked(body)) {
+      throw new InternalServiceError("UPSTREAM_FAILED", "That picture was blocked. Try a different description.");
+    }
+    const images = readGeminiGeneratedImages(body);
+    if (images.length > 0) {
+      return { images, model };
+    }
+  }
+
+  if (sawMissingModel) {
+    throw new InternalServiceError("NOT_CONFIGURED", "Image drawing is not ready yet.");
+  }
+  throw new InternalServiceError("EMPTY_RESPONSE", "The picture came back empty. Try again.");
+}
+
 export function isGoogleCloudAiConfigured(): boolean {
   return useGeminiApiKey() || Boolean(ENV.googleCloudProject);
 }

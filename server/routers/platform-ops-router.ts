@@ -36,6 +36,7 @@ import {
   getStewardCommission,
   listStewardCommissions,
   publicStewardCommission,
+  runStewardCommission,
 } from "../_core/steward-commission-service";
 import {
   getSocialPublisherStatus,
@@ -212,6 +213,23 @@ export const platformOpsRouter = router({
   listStewardCommissions: ownerProcedure.query(() =>
     listStewardCommissions().map(publicStewardCommission),
   ),
+
+  /** Assign tab: one specialist draft, shown on this screen. Does not run a second Steward chat. */
+  assignStewardWork: ownerProcedure
+    .input(z.object({ brief: z.string().trim().min(1).max(2000) }))
+    .mutation(async ({ input, ctx }) => {
+      try {
+        const jobs = await runStewardCommission({
+          brief: input.brief,
+          ownerUserId: String(ctx.user.id),
+          isPlatformOwner: true,
+        });
+        return { jobs: jobs.map(publicStewardCommission) };
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        throw mapServiceErrorToTrpc(error);
+      }
+    }),
 
   getSocialPublisherStatus: ownerProcedure.query(() => getSocialPublisherStatus()),
 

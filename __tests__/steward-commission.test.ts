@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   detectStewardWorkTargets,
@@ -26,6 +27,12 @@ describe("Steward commissions other AIs", () => {
     expect(detectStewardWorkTargets("Put on educational videos for the platform")).toEqual([
       { kind: "video_script", specialistId: "ai-content-helper-001" },
     ]);
+    expect(detectStewardWorkTargets("draw me up a little anthem to bring people to the website")).toEqual([
+      { kind: "song", specialistId: "ai-songwriter-001" },
+    ]);
+    expect(detectStewardWorkTargets("Have Author Muse write the welcome page story")).toEqual([
+      { kind: "ebook", specialistId: "ai-author-001" },
+    ]);
     expect(isStewardCommissionRequest("How is the weather?")).toBe(false);
   });
 
@@ -44,6 +51,17 @@ describe("Steward commissions other AIs", () => {
     expect(jobs[0]?.title).toBe("UR Rise");
     expect(jobs[0]?.status).toBe("ready");
     expect(publicStewardCommission(jobs[0]!).body).toContain("We build the hive");
+  });
+
+  it("shows the specialist draft on the Assign screen", () => {
+    const panel = readFileSync("components/office-agent-desk.tsx", "utf8");
+    const route = readFileSync("server/routers/platform-ops-router.ts", "utf8");
+    expect(panel).toContain("assignStewardWork");
+    expect(panel).not.toContain("aiCreators.sendMessage");
+    expect(panel).toContain("Your assignment is still in the box");
+    expect(panel).toContain("job.body");
+    expect(route).toContain("assignStewardWork");
+    expect(route).toContain("runStewardCommission");
   });
 
   it("blocks anyone who is not the platform owner", async () => {

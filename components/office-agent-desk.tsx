@@ -215,16 +215,41 @@ export function StewardAssignPanel() {
   const utils = trpc.useUtils();
   const [brief, setBrief] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+  const [freshJobs, setFreshJobs] = useState<
+    Array<{
+      id: string;
+      specialistName: string;
+      kindLabel: string;
+      title: string;
+      body: string;
+      status: string;
+    }>
+  >([]);
   const jobs = trpc.platformOps.listStewardCommissions.useQuery(undefined, { refetchInterval: 12_000 });
-  const sendAssign = trpc.aiCreators.sendMessage.useMutation({
-    onSuccess: () => {
-      setBrief("");
-      setHint("Sent. The draft shows up below.");
+  const sendAssign = trpc.platformOps.assignStewardWork.useMutation({
+    onSuccess: (result) => {
+      const ready = result.jobs.some((job) => job.status === "ready" && job.body.trim().length > 0);
+      setFreshJobs(result.jobs);
+      if (ready) {
+        setBrief("");
+        setHint(`${result.jobs[0]?.specialistName ?? "The specialist"} finished the draft below.`);
+      } else {
+        setHint("That specialist could not finish. Your assignment is still in the box. Press Send assignment again.");
+      }
       void utils.platformOps.listStewardCommissions.invalidate();
-      void utils.aiCreators.getThread.invalidate({ creatorId: BUSINESS_STEWARD_AI_ID });
     },
-    onError: (error) => setHint(error.message || "Could not send that assignment."),
+    onError: (error) => {
+      const raw = error.message || "";
+      setHint(
+        /timeout|aborted|too long|524|network|failed to fetch/i.test(raw)
+          ? "That took too long. Your assignment is still in the box. Press Send assignment again."
+          : raw || "Could not send that assignment.",
+      );
+    },
   });
+
+  const seen = new Set(freshJobs.map((job) => job.id));
+  const older = (jobs.data ?? []).filter((job) => !seen.has(job.id));
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
@@ -243,17 +268,19 @@ export function StewardAssignPanel() {
         onSend={() => {
           const text = brief.trim();
           if (!text || sendAssign.isPending) return;
-          sendAssign.mutate({ creatorId: BUSINESS_STEWARD_AI_ID, message: text });
+          setHint("Writing that now. It can take a minute.");
+          sendAssign.mutate({ brief: text });
         }}
       />
-      {hint ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{hint}</Text> : null}
-      {(jobs.data ?? []).slice(0, 6).map((job) => (
+      {sendAssign.isPending ? <ActivityIndicator color={colors.primary} /> : null}
+      {hint ? <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 20 }}>{hint}</Text> : null}
+      {[...freshJobs, ...older].slice(0, 6).map((job) => (
         <View key={job.id} style={{ gap: 4, paddingTop: 8 }}>
           <Text style={{ color: colors.foreground, fontWeight: "700", fontSize: 13 }}>
             {job.specialistName} · {job.kindLabel}
           </Text>
           <Text style={{ color: colors.muted, fontSize: 12 }}>{job.title}</Text>
-          <MarkdownMessage text={job.body} color={colors.muted} fontSize={12} />
+          <MarkdownMessage text={job.body} color={colors.foreground} fontSize={14} />
         </View>
       ))}
     </ScrollView>
