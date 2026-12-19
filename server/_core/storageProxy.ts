@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { isIpBlocked } from "./api-security";
 import { ENV } from "./env";
+import { isPlatformOwner } from "./owner-auth";
 import { sdk } from "./sdk";
 
 const SAFE_KEY_PATTERN = /^[a-zA-Z0-9/_.-]+$/;
@@ -9,6 +10,24 @@ function isValidStorageKey(key: string): boolean {
   if (!key || key.length > 512) return false;
   if (key.includes("..") || key.startsWith("/")) return false;
   return SAFE_KEY_PATTERN.test(key);
+}
+
+/** Sandbox files live under sandbox/{userId}/… or game-sandbox/{userId}/…. */
+export function storageKeyOwnerId(key: string): string | null {
+  const [root, ownerId] = key.split("/");
+  if ((root === "sandbox" || root === "game-sandbox") && ownerId) return ownerId;
+  return null;
+}
+
+export function canReadStoredFile(params: {
+  key: string;
+  userId: string | number;
+  isOwner: boolean;
+}): boolean {
+  const ownerId = storageKeyOwnerId(params.key);
+  if (!ownerId) return false;
+  if (params.isOwner) return true;
+  return ownerId === String(params.userId);
 }
 
 export function registerStorageProxy(app: Express) {
@@ -25,10 +44,22 @@ export function registerStorageProxy(app: Express) {
       return;
     }
 
+    let user;
     try {
-      await sdk.authenticateRequest(req);
+      user = await sdk.authenticateRequest(req);
     } catch {
       res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    if (
+      !canReadStoredFile({
+        key,
+        userId: user.id,
+        isOwner: isPlatformOwner(user),
+      })
+    ) {
+      res.status(404).json({ error: "Not found" });
       return;
     }
 

@@ -239,6 +239,9 @@ export async function getAiHealthStatus(force = false): Promise<AiHealthStatus> 
         systemPrompt: "Reply briefly.",
         history: [],
         message: 'Say exactly: "ok"',
+        maxOutputTokens: 16,
+        temperature: 0,
+        thinkingLevel: "MINIMAL",
       }),
       AI_HEALTH_PROBE_MS,
     );

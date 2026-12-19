@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "fs";
 import { AI_HEALTH_PROBE_MS, withDeadline } from "../server/_core/google-ai";
 
 describe("AI status check", () => {
@@ -11,4 +12,11 @@ describe("AI status check", () => {
   it("returns the answer when the check finishes in time", async () => {
     await expect(withDeadline(Promise.resolve("ok"), 1000)).resolves.toBe("ok");
   });
+
+  it("asks Gemini for a short answer so the status check can finish", () => {
+    const source = readFileSync("server/_core/google-ai.ts", "utf8");
+    expect(source).toContain('thinkingLevel: "MINIMAL"');
+    expect(source).toContain("maxOutputTokens: 16");
+  });
 });
+
