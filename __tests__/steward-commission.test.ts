@@ -60,6 +60,8 @@ describe("Steward commissions other AIs", () => {
     expect(panel).not.toContain("aiCreators.sendMessage");
     expect(panel).toContain("Your assignment is still in the box");
     expect(panel).toContain("job.body");
+    expect(panel).toContain('accessibilityLabel="Copy"');
+    expect(panel).toContain("navigator.clipboard.writeText");
     expect(route).toContain("assignStewardWork");
     expect(route).toContain("runStewardCommission");
   });

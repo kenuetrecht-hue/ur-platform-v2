@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, ScrollView, Share, Text, TextInput, View } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
 import { openExternalCheckoutUrl } from "@/lib/web-checkout";
@@ -215,6 +215,7 @@ export function StewardAssignPanel() {
   const utils = trpc.useUtils();
   const [brief, setBrief] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [freshJobs, setFreshJobs] = useState<
     Array<{
       id: string;
@@ -248,6 +249,21 @@ export function StewardAssignPanel() {
     },
   });
 
+  const copyDraft = async (job: { id: string; title: string; body: string }) => {
+    const text = [job.title.trim(), job.body.trim()].filter(Boolean).join("\n\n");
+    if (!text) return;
+    try {
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        await Share.share({ message: text });
+      }
+      setCopiedId(job.id);
+    } catch {
+      setHint("Could not copy that. Select the words and copy them by hand.");
+    }
+  };
+
   const seen = new Set(freshJobs.map((job) => job.id));
   const older = (jobs.data ?? []).filter((job) => !seen.has(job.id));
 
@@ -280,6 +296,21 @@ export function StewardAssignPanel() {
             {job.specialistName} · {job.kindLabel}
           </Text>
           <Text style={{ color: colors.muted, fontSize: 12 }}>{job.title}</Text>
+          <AppPressable
+            accessibilityLabel="Copy"
+            onPress={() => void copyDraft(job)}
+            style={{
+              alignSelf: "flex-start",
+              borderRadius: 8,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              backgroundColor: colors.primary,
+            }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>
+              {copiedId === job.id ? "Copied" : "Copy"}
+            </Text>
+          </AppPressable>
           <MarkdownMessage text={job.body} color={colors.foreground} fontSize={14} />
         </View>
       ))}
