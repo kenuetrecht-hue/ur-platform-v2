@@ -25,6 +25,39 @@ export type WorkspacePhysicsEngineId = (typeof WORKSPACE_PHYSICS_ENGINES)[number
 /** Feet per second squared. 1 CAD unit = 1 foot. */
 export const WORKSPACE_GRAVITY_FT_S2 = 32.2;
 
+/** Moon-like teaching value. About one-sixth of Earth, still in feet. */
+export const WORKSPACE_LOW_GRAVITY_FT_S2 = 5.3;
+
+export const WORKSPACE_GRAVITY_PRESETS = [
+  {
+    id: "earth" as const,
+    label: "Earth gravity",
+    ftS2: WORKSPACE_GRAVITY_FT_S2,
+    hint: "Pieces fall the way a drop test on Earth would in this lab.",
+  },
+  {
+    id: "low" as const,
+    label: "Low gravity",
+    ftS2: WORKSPACE_LOW_GRAVITY_FT_S2,
+    hint: "Pieces fall slowly, like a Moon teaching demo.",
+  },
+  {
+    id: "off" as const,
+    label: "Gravity off",
+    ftS2: 0,
+    hint: "Pieces float. Walls and slabs stay put.",
+  },
+] as const;
+
+export type WorkspaceGravityPresetId = (typeof WORKSPACE_GRAVITY_PRESETS)[number]["id"];
+
+export const WORKSPACE_PRETEND_GRAVITY_NOTE =
+  "Pretend physics for teaching. This is not real anti-gravity and not stamped engineering. Plaza walking gravity stays separate.";
+
+export function workspaceGravityFtS2(preset: WorkspaceGravityPresetId = "earth"): number {
+  return WORKSPACE_GRAVITY_PRESETS.find((p) => p.id === preset)?.ftS2 ?? WORKSPACE_GRAVITY_FT_S2;
+}
+
 export type PhysicsBodyKind = "fixed" | "dynamic" | "skip";
 
 export type PhysicsCollider = {
@@ -150,9 +183,14 @@ async function loadRapier() {
   return rapierReady;
 }
 
-async function stepRapier(colliders: PhysicsCollider[], steps: number, dt: number): Promise<Record<string, Vec3>> {
+async function stepRapier(
+  colliders: PhysicsCollider[],
+  steps: number,
+  dt: number,
+  gravityFtS2: number,
+): Promise<Record<string, Vec3>> {
   const RAPIER = await loadRapier();
-  const world = new RAPIER.World(new RAPIER.Vector3(0, -WORKSPACE_GRAVITY_FT_S2, 0));
+  const world = new RAPIER.World(new RAPIER.Vector3(0, -gravityFtS2, 0));
   const bodies = new Map<string, InstanceType<typeof RAPIER.RigidBody>>();
 
   for (const col of colliders) {
@@ -187,9 +225,14 @@ async function stepRapier(colliders: PhysicsCollider[], steps: number, dt: numbe
   return positions;
 }
 
-async function stepCannon(colliders: PhysicsCollider[], steps: number, dt: number): Promise<Record<string, Vec3>> {
+async function stepCannon(
+  colliders: PhysicsCollider[],
+  steps: number,
+  dt: number,
+  gravityFtS2: number,
+): Promise<Record<string, Vec3>> {
   const CANNON = await import("cannon-es");
-  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -WORKSPACE_GRAVITY_FT_S2, 0) });
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -gravityFtS2, 0) });
   world.broadphase = new CANNON.NaiveBroadphase();
   const bodies = new Map<string, InstanceType<typeof CANNON.Body>>();
 
@@ -229,12 +272,16 @@ export async function stepWorkspacePhysics(input: {
   layers: DesignLayer[];
   steps?: number;
   dt?: number;
+  gravity?: WorkspaceGravityPresetId;
 }): Promise<PhysicsStepResult> {
   const steps = input.steps ?? 180;
   const dt = input.dt ?? 1 / 60;
+  const gravityFtS2 = workspaceGravityFtS2(input.gravity ?? "earth");
   const colliders = collidersFromLayers(input.layers);
   const positions =
-    input.engine === "rapier" ? await stepRapier(colliders, steps, dt) : await stepCannon(colliders, steps, dt);
+    input.engine === "rapier"
+      ? await stepRapier(colliders, steps, dt, gravityFtS2)
+      : await stepCannon(colliders, steps, dt, gravityFtS2);
   return { engine: input.engine, steps, dt, positions };
 }
 

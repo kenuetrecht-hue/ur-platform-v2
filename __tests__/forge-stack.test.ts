@@ -91,6 +91,9 @@ describe("Forge templates & deploy wizards", () => {
     expect(game.length).toBeGreaterThanOrEqual(3);
     expect(game.some((t) => t.id === "expo-mobile-game")).toBe(true);
     expect(coder.every((t) => t.id && t.label && t.description)).toBe(true);
+    expect(game.find((t) => t.id === "godot-2d")?.files.some((f) => f.content.includes("default_gravity"))).toBe(
+      true,
+    );
   });
 
   it("lists deploy targets per specialist", () => {

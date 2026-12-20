@@ -14,6 +14,7 @@ import { brandWhiteChip } from "@/lib/brand-theme";
 import { trpc } from "@/lib/trpc";
 import { isGameForge } from "@/lib/forge-specialists";
 import { SiteConnectPanel } from "@/components/site-connect-panel";
+import { FORGE_GAME_GRAVITY_PRESETS, type ForgeGameGravityPresetId } from "@/lib/forge-game-gravity";
 
 export type ForgeBuildToolsPanelProps = {
   creatorId: string;
@@ -67,6 +68,13 @@ export function ForgeBuildToolsPanel({
   );
 
   const applyTemplate = trpc.forgeAgent.applyTemplate.useMutation({
+    onSuccess: () => {
+      void utils.coderSandbox.listProjects.invalidate();
+      void utils.gameDevSandbox.listProjects.invalidate();
+      onRefreshProjects?.();
+    },
+  });
+  const applyProjectGravity = trpc.forgeAgent.applyProjectGravity.useMutation({
     onSuccess: () => {
       void utils.coderSandbox.listProjects.invalidate();
       void utils.gameDevSandbox.listProjects.invalidate();
@@ -128,6 +136,8 @@ export function ForgeBuildToolsPanel({
   const [importNote, setImportNote] = useState<string | null>(null);
   const [loopNote, setLoopNote] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [gravity, setGravity] = useState<ForgeGameGravityPresetId>("earth");
+  const [gravityNote, setGravityNote] = useState<string | null>(null);
 
   const importPublicGithub = trpc.specialistTools.importPublicGithub.useMutation({
     onSuccess: (r) => {
@@ -302,6 +312,58 @@ export function ForgeBuildToolsPanel({
       {/* Templates */}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>⚡ Quick start templates</Text>
+        {specialist === "game" ? (
+          <View style={{ marginTop: 8, gap: 6 }}>
+            <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 16 }}>
+              Pretend game gravity for templates that already have a gravity constant. Earth, low, or off.
+              GameForge writes the choice into this sandbox. Not the 3D lab, and not plaza walking.
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {FORGE_GAME_GRAVITY_PRESETS.map((g) => (
+                <Pressable
+                  key={g.id}
+                  onPress={() => setGravity(g.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      width: undefined,
+                      backgroundColor: gravity === g.id ? `${colors.primary}18` : colors.surface,
+                      borderColor: gravity === g.id ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: "700" }}>{g.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              onPress={() => {
+                if (!projectId) return;
+                applyProjectGravity.mutate(
+                  { creatorId, projectId, gravity },
+                  {
+                    onSuccess: (r) =>
+                      setGravityNote(
+                        r.filesUpdated
+                          ? `Wrote ${gravity} gravity into ${r.filesUpdated} sandbox file(s).`
+                          : "Those files already use that gravity.",
+                      ),
+                    onError: (e) => setGravityNote(e.message),
+                  },
+                );
+              }}
+              disabled={applyProjectGravity.isPending || !projectId}
+              style={[styles.btn, brandWhiteChip(colors), { borderWidth: 1 }]}
+            >
+              <Text style={{ color: colors.primary, fontWeight: "700", textAlign: "center" }}>
+                {applyProjectGravity.isPending ? "Writing gravity…" : "Write gravity into this sandbox"}
+              </Text>
+            </Pressable>
+            {gravityNote ? (
+              <Text style={{ color: colors.muted, fontSize: 11 }}>{gravityNote}</Text>
+            ) : null}
+          </View>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
           {templates.data?.map((t) => (
             <Pressable
@@ -311,6 +373,7 @@ export function ForgeBuildToolsPanel({
                   specialist,
                   templateId: t.id,
                   projectName: t.label,
+                  ...(specialist === "game" && t.hasGravity ? { gravity } : {}),
                 })
               }
               disabled={applyTemplate.isPending}

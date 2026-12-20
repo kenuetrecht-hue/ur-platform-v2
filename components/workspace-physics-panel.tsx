@@ -6,9 +6,12 @@ import { WorkspaceTapButton } from "@/components/workspace-tap-button";
 import type { useWorkspaceDesign } from "@/hooks/use-workspace-design";
 import type { WorkspaceDesignState } from "@/lib/workspace-design-types";
 import {
-  WORKSPACE_GRAVITY_FT_S2,
+  WORKSPACE_GRAVITY_PRESETS,
   WORKSPACE_PHYSICS_ENGINES,
+  WORKSPACE_PRETEND_GRAVITY_NOTE,
   stepWorkspacePhysics,
+  workspaceGravityFtS2,
+  type WorkspaceGravityPresetId,
   type WorkspacePhysicsEngineId,
 } from "@/lib/workspace-physics";
 
@@ -19,6 +22,7 @@ export function WorkspacePhysicsPanel({ designApi }: { designApi: DesignApi }) {
   const { design, addBuildKit, applyPhysicsPositionsToDesign, loadDesign } = designApi;
   const snapshot = useRef<WorkspaceDesignState | null>(null);
   const [engine, setEngine] = useState<WorkspacePhysicsEngineId>("rapier");
+  const [gravity, setGravity] = useState<WorkspaceGravityPresetId>("earth");
   const [running, setRunning] = useState(false);
   const [lastNote, setLastNote] = useState<string | null>(null);
 
@@ -27,10 +31,13 @@ export function WorkspacePhysicsPanel({ designApi }: { designApi: DesignApi }) {
     setRunning(true);
     setLastNote(null);
     try {
-      const result = await stepWorkspacePhysics({ engine, layers: design.layers });
+      const result = await stepWorkspacePhysics({ engine, layers: design.layers, gravity });
       applyPhysicsPositionsToDesign(result.positions);
       const label = WORKSPACE_PHYSICS_ENGINES.find((e) => e.id === engine)?.label ?? engine;
-      setLastNote(`${label} · ${result.steps} steps @ 60 Hz · g = ${WORKSPACE_GRAVITY_FT_S2} ft/s²`);
+      const gravityLabel = WORKSPACE_GRAVITY_PRESETS.find((g) => g.id === gravity)?.label ?? gravity;
+      setLastNote(
+        `${label} · ${gravityLabel} · ${result.steps} steps @ 60 Hz · g = ${workspaceGravityFtS2(gravity)} ft/s² · pretend physics`,
+      );
     } catch (err) {
       setLastNote(err instanceof Error ? err.message : "Physics failed");
     } finally {
@@ -43,8 +50,26 @@ export function WorkspacePhysicsPanel({ designApi }: { designApi: DesignApi }) {
       <Text style={[styles.title, { color: colors.foreground }]}>Physics · Rapier & Cannon.js</Text>
       <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 16, marginBottom: 8 }}>
         CAD drawing stays frozen. Play drops dynamic pieces (probes, robot bases) onto walls and slabs.
-        1 unit = 1 foot. Not a certified structural analysis.
+        1 unit = 1 foot. Walls stay fixed. {WORKSPACE_PRETEND_GRAVITY_NOTE}
       </Text>
+
+      <View style={styles.row}>
+        {WORKSPACE_GRAVITY_PRESETS.map((g) => (
+          <WorkspaceTapButton
+            key={g.id}
+            onPress={() => setGravity(g.id)}
+            style={[
+              styles.chip,
+              {
+                borderColor: gravity === g.id ? colors.primary : colors.border,
+                backgroundColor: gravity === g.id ? `${colors.primary}18` : "transparent",
+              },
+            ]}
+          >
+            <Text style={{ color: colors.foreground, fontWeight: "700", fontSize: 12 }}>{g.label}</Text>
+          </WorkspaceTapButton>
+        ))}
+      </View>
 
       <View style={styles.row}>
         {WORKSPACE_PHYSICS_ENGINES.map((e) => (

@@ -13,6 +13,7 @@ import { useColors } from "@/hooks/use-colors";
 import { brandWhiteChip } from "@/lib/brand-theme";
 import { trpc } from "@/lib/trpc";
 import { ForgeBuildToolsPanel } from "@/components/forge-build-tools-panel";
+import { GoogleAntigravityPathPanel } from "@/components/google-antigravity-path-panel";
 import { ForgePlatformHandoffBanner } from "@/components/forge-platform-handoff-banner";
 import { GAME_FORGE_ID } from "@/lib/forge-specialists";
 import { assessForgeProjectScale } from "@/lib/forge-platform-handoff";
@@ -181,6 +182,7 @@ export function GameForgeSandboxPanel({
         estimatedBundleKb={lastBundleKb}
         tierId={tier?.id}
       />
+      <GoogleAntigravityPathPanel variant="sandbox" />
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.foreground }]}>
           🏗️ Sandbox — {tier?.label ?? "Starter"}

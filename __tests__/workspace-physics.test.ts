@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createCadSlabLayer, createCadWallLayer, formatFeetInches, parseLengthFt, constrainOrtho, snapPlanPoint } from "../lib/workspace-cad";
 import { createBuildKitLayers, createStarterRoomLayers, computeWorkspaceTakeoff } from "../lib/workspace-build-kits";
-import { applyPhysicsPositions, colliderFromLayer, collidersFromLayers, physicsBodyKind, stepWorkspacePhysics } from "../lib/workspace-physics";
+import {
+  applyPhysicsPositions,
+  colliderFromLayer,
+  collidersFromLayers,
+  physicsBodyKind,
+  stepWorkspacePhysics,
+  WORKSPACE_GRAVITY_PRESETS,
+  WORKSPACE_PRETEND_GRAVITY_NOTE,
+} from "../lib/workspace-physics";
+import { readFileSync } from "fs";
 
 describe("CAD walls", () => {
   it("builds a 12 ft centerline wall on X", () => {
@@ -78,5 +87,64 @@ describe("physics colliders", () => {
 
   it("lists both physics engines", () => {
     expect(collidersFromLayers(createStarterRoomLayers()).every((c) => c.body === "fixed")).toBe(true);
+  });
+
+  it("keeps Earth gravity falling and gravity off from falling the same way", async () => {
+    const slab = createCadSlabLayer({ x: -6, z: -6 }, { x: 6, z: 6 })!;
+    const probe = createBuildKitLayers("physics_probe")[0]!;
+    const startY = probe.transform.position.y;
+
+    const earth = await stepWorkspacePhysics({
+      engine: "cannon",
+      layers: [slab, probe],
+      steps: 180,
+      gravity: "earth",
+    });
+    const off = await stepWorkspacePhysics({
+      engine: "cannon",
+      layers: [slab, probe],
+      steps: 180,
+      gravity: "off",
+    });
+    const earthY = earth.positions[probe.id]!.y;
+    const offY = off.positions[probe.id]!.y;
+    expect(earthY).toBeLessThan(startY - 2);
+    expect(offY).toBeGreaterThan(startY - 0.2);
+    expect(offY).toBeGreaterThan(earthY + 1);
+    expect(off.positions[slab.id]!.y).toBe(slab.transform.position.y);
+  });
+
+  it("lets Rapier Earth gravity fall while gravity off floats", async () => {
+    const slab = createCadSlabLayer({ x: -6, z: -6 }, { x: 6, z: 6 })!;
+    const probe = createBuildKitLayers("physics_probe")[0]!;
+    const startY = probe.transform.position.y;
+    const earth = await stepWorkspacePhysics({
+      engine: "rapier",
+      layers: [slab, probe],
+      steps: 180,
+      gravity: "earth",
+    });
+    const off = await stepWorkspacePhysics({
+      engine: "rapier",
+      layers: [slab, probe],
+      steps: 180,
+      gravity: "off",
+    });
+    expect(earth.positions[probe.id]!.y).toBeLessThan(startY - 2);
+    expect(off.positions[probe.id]!.y).toBeGreaterThan(startY - 0.2);
+  });
+
+  it("labels gravity as pretend physics and leaves plaza walking gravity alone", () => {
+    expect(WORKSPACE_GRAVITY_PRESETS.map((g) => g.id)).toEqual(["earth", "low", "off"]);
+    expect(WORKSPACE_PRETEND_GRAVITY_NOTE).toMatch(/pretend physics/i);
+    expect(WORKSPACE_PRETEND_GRAVITY_NOTE).toMatch(/not real anti-gravity/i);
+    expect(WORKSPACE_PRETEND_GRAVITY_NOTE).toMatch(/not stamped engineering/i);
+    const panel = readFileSync("components/workspace-physics-panel.tsx", "utf8");
+    expect(panel).toContain("WORKSPACE_GRAVITY_PRESETS");
+    expect(panel).toContain("WORKSPACE_PRETEND_GRAVITY_NOTE");
+    const plaza = readFileSync("components/ur-world-plaza-scene.ts", "utf8");
+    expect(plaza).toContain("scene.gravity = new BABYLON.Vector3(0, -0.35, 0)");
+    const games = readFileSync("app/games.tsx", "utf8");
+    expect(games).not.toMatch(/rapier|cannon-es|workspace-physics|stepWorkspacePhysics/);
   });
 });

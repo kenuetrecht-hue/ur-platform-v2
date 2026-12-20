@@ -22,6 +22,7 @@ import { TechBuilderSandboxPanel } from "@/components/tech-builder-sandbox-panel
 import { TechBuilderLearnPanel } from "@/components/tech-builder-learn-panel";
 import { GameForgeSandboxPanel } from "@/components/game-forge-sandbox-panel";
 import { GameForgeLearnPanel } from "@/components/game-forge-learn-panel";
+import { GoogleAntigravityPathPanel } from "@/components/google-antigravity-path-panel";
 import { isForgeSpecialist, forgeLearnLabel, isChainSmith, isLogoBrand } from "@/lib/forge-specialists";
 import { TEACHING_CHAIN_STARTER_FILE } from "@/lib/teaching-blockchain-starter";
 
@@ -213,6 +214,7 @@ export function AiCreatorPanel({
   const isForge = isForgeSpecialist(creatorId);
   const isTechBuilder = creatorId === "ai-coder-001";
   const isGameForge = creatorId === "ai-game-dev-001";
+  const isRobotics = creatorId === "ai-robotics-001";
   const chainSmith = isChainSmith(creatorId);
   const logoBrand = isLogoBrand(creatorId);
 
@@ -264,6 +266,7 @@ export function AiCreatorPanel({
         />
       ) : surface === "chat" || isOwnerOps ? (
         <View style={[styles.chatSurface, pageScroll ? styles.chatSurfacePage : null]}>
+        {isRobotics && !isOwnerOps ? <GoogleAntigravityPathPanel variant="robotics" /> : null}
         <CreatorAIInterface
           creatorId={creatorId}
           creatorName={creatorName}
@@ -296,16 +299,19 @@ export function AiCreatorPanel({
           }}
         />
       ) : (
-        <AiLearnSurface
-          creatorId={creatorId}
-          creatorName={creatorName}
-          creatorAvatar={creatorAvatar}
-          overlapOptions={{
-            headerChromeHeight:
-              (overlapHeaderHeight ?? LAYOUT_OVERLAP.AIS_TAB_CHROME_HEIGHT) + 48,
-            reserveTabBar: true,
-          }}
-        />
+        <View style={{ flex: 1 }}>
+          {isRobotics ? <GoogleAntigravityPathPanel variant="robotics" /> : null}
+          <AiLearnSurface
+            creatorId={creatorId}
+            creatorName={creatorName}
+            creatorAvatar={creatorAvatar}
+            overlapOptions={{
+              headerChromeHeight:
+                (overlapHeaderHeight ?? LAYOUT_OVERLAP.AIS_TAB_CHROME_HEIGHT) + 48,
+              reserveTabBar: true,
+            }}
+          />
+        </View>
       )}
       </SurfaceErrorBoundary>
     </View>

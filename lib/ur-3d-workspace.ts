@@ -33,7 +33,7 @@ export const UR_3D_WORKSPACE_NOW: readonly string[] = [
   "CAD drawing on React Three Fiber + three.js: wall, slab, HVAC duct, pipe — click start/end, 1 ft snap, ortho lock",
   "Plan / front / right / iso cameras (ortho plan like a floor drawing)",
   "Babylon.js engine on the same model — STL, merch preview, print-oriented view",
-  "Physics: Rapier or Cannon.js (cannon-es) — drop tests, gravity in feet, walls stay fixed",
+  "Physics: Rapier or Cannon.js (cannon-es) — drop tests, Earth / low / off pretend gravity, walls stay fixed",
   "Dimensioned pieces in feet-inches; stretch length, height, and thickness",
   "Starter 12×12×8 ft room with walls that meet at corners",
   "Educational takeoffs: wall area, slab area, duct/pipe length, room volume, shop CFM estimate",

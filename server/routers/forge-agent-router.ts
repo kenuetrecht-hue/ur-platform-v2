@@ -2,7 +2,9 @@ import { z } from "zod";
 import { secureProcedure, router, TRPCError } from "../_core/trpc";
 import { assertAiEntitled } from "../_core/access-entitlements";
 import { assertSectionEnabledForRequest } from "../_core/platform-section-guard";
-import { listForgeTemplates, FORGE_TEMPLATES, type ForgeTemplateId } from "../_core/forge-templates";
+import { listForgeTemplates, FORGE_TEMPLATES, forgeTemplateHasGravity, type ForgeTemplateId } from "../_core/forge-templates";
+import { applyGravityPresetToFiles, filesHaveGravityConstant, type ForgeGameGravityPresetId } from "../../lib/forge-game-gravity";
+import { sanitizeUserText } from "../_core/input-sanitize";
 import { applyForgePatches, buildPatchDiffs, type ForgeFilePatch } from "../_core/forge-patch-service";
 import {
   runForgeAgent,
@@ -34,6 +36,7 @@ import { createSandboxProject, saveSandboxFile, getSandboxProject } from "../_co
 import { createGameSandboxProject, saveGameSandboxFile, getGameSandboxProject } from "../_core/game-dev-sandbox-service";
 
 const specialistSchema = z.enum(["coder", "game"]);
+const gravitySchema = z.enum(["earth", "low", "off"]);
 const templateIdSchema = z.enum([
   "expo-app",
   "expo-mobile-game",
@@ -76,7 +79,12 @@ const patchSchema = z.object({
 export const forgeAgentRouter = router({
   listTemplates: secureProcedure("forgeAgent")
     .input(z.object({ specialist: specialistSchema }))
-    .query(({ input }) => listForgeTemplates(input.specialist)),
+    .query(({ input }) =>
+      listForgeTemplates(input.specialist).map((template) => ({
+        ...template,
+        hasGravity: forgeTemplateHasGravity(template),
+      })),
+    ),
 
   applyTemplate: secureProcedure("forgeAgent")
     .input(
@@ -84,12 +92,22 @@ export const forgeAgentRouter = router({
         specialist: specialistSchema,
         templateId: templateIdSchema,
         projectName: z.string().min(1).max(120),
+        gravity: gravitySchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       assertForgeAccess(ctx);
       const userId = String(ctx.user.id);
       const template = FORGE_TEMPLATES[input.templateId as ForgeTemplateId];
+      const projectName = sanitizeUserText(input.projectName, 120);
+      if (!projectName) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Give the project a name." });
+      }
+      const gravity: ForgeGameGravityPresetId = input.gravity ?? "earth";
+      const files =
+        input.specialist === "game" && forgeTemplateHasGravity(template)
+          ? applyGravityPresetToFiles(template.files, gravity)
+          : template.files;
 
       const create =
         input.specialist === "game" ? createGameSandboxProject : createSandboxProject;
@@ -98,13 +116,13 @@ export const forgeAgentRouter = router({
       const project = await create({
         userId,
         isPlatformOwner: ctx.isPlatformOwner,
-        name: input.projectName,
+        name: projectName,
         ...(input.specialist === "game"
           ? { engine: template.engine ?? template.label }
           : { framework: template.framework ?? template.label }),
       });
 
-      for (const file of template.files) {
+      for (const file of files) {
         await save({
           userId,
           isPlatformOwner: ctx.isPlatformOwner,
@@ -115,7 +133,52 @@ export const forgeAgentRouter = router({
         });
       }
 
-      return { projectId: project.id, filesCreated: template.files.length, template: template.label };
+      return {
+        projectId: project.id,
+        filesCreated: files.length,
+        template: template.label,
+        gravity: input.specialist === "game" && forgeTemplateHasGravity(template) ? gravity : undefined,
+      };
+    }),
+
+  applyProjectGravity: secureProcedure("forgeAgent")
+    .input(
+      z.object({
+        creatorId: z.string().min(1).max(64),
+        projectId: z.string().min(4).max(128),
+        gravity: gravitySchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      assertForgeAccess(ctx);
+      const specialist = resolveSpecialist(input.creatorId);
+      if (specialist !== "game") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Gravity writing is for GameForge sandbox games." });
+      }
+      const userId = String(ctx.user.id);
+      const project = await getGameSandboxProject(userId, ctx.isPlatformOwner, input.projectId);
+      if (!filesHaveGravityConstant(project.files)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This project has no gravity constant to change. Start from a template that already uses gravity.",
+        });
+      }
+      const nextFiles = applyGravityPresetToFiles(project.files, input.gravity);
+      let updated = 0;
+      for (const file of nextFiles) {
+        const before = project.files.find((f) => f.path === file.path);
+        if (!before || before.content === file.content) continue;
+        await saveGameSandboxFile({
+          userId,
+          isPlatformOwner: ctx.isPlatformOwner,
+          projectId: project.id,
+          path: file.path,
+          content: file.content,
+          persistToCloud: true,
+        });
+        updated += 1;
+      }
+      return { projectId: project.id, gravity: input.gravity, filesUpdated: updated };
     }),
 
   proposePatches: secureProcedure("forgeAgent")

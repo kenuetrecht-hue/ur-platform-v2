@@ -229,6 +229,9 @@ config_version=5
 [application]
 config/name="My Game"
 run/main_scene="res://scenes/Main.tscn"
+
+[physics]
+2d/default_gravity=980
 `,
     },
     {
@@ -320,11 +323,12 @@ canvas{background:#222;border:2px solid #444}</style></head>
       content: `const c = document.getElementById("c");
 const ctx = c.getContext("2d");
 let x = 40, y = 260, vy = 0, score = 0;
+const GRAVITY = 0.6;
 const keys = {};
 document.addEventListener("keydown", e => keys[e.key] = true);
 document.addEventListener("keyup", e => keys[e.key] = false);
 function loop() {
-  vy += 0.6; y += vy;
+  vy += GRAVITY; y += vy;
   if (keys["ArrowLeft"]) x -= 4;
   if (keys["ArrowRight"]) x += 4;
   if (keys[" "] && y >= 260) { vy = -11; y = 260; }
@@ -528,5 +532,14 @@ export const FORGE_TEMPLATES: Record<ForgeTemplateId, ForgeTemplate> = {
 export function listForgeTemplates(specialist: "coder" | "game") {
   return Object.values(FORGE_TEMPLATES).filter(
     (t) => t.specialist === specialist || t.specialist === "both",
+  );
+}
+
+export function forgeTemplateHasGravity(template: ForgeTemplate): boolean {
+  return template.files.some(
+    (file) =>
+      /2d\/default_gravity\s*=/.test(file.content) ||
+      /\bconst GRAVITY\s*=/.test(file.content) ||
+      /\bvy \+=\s*[0-9.]+/.test(file.content),
   );
 }
