@@ -41,4 +41,4 @@ export const PHONE_CONTACTS_UNAVAILABLE_NOTE =
   "This browser cannot read the phone address book. A computer browser cannot sync the phone either. Use Import Google contacts, or type an email.";
 
 export const PHONE_APP_CONTACTS_NOTE =
-  "The phone app address book needs the Apple and Google store apps. Until those are paid, import Google contacts or type an email.";
+  "Tap Find people from phone contacts. The phone asks permission first. Only emails are used to match UR members. You choose who to invite. They must accept.";

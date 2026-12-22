@@ -65,6 +65,16 @@ export const PLATFORM_PRIVACY_SECTIONS: TermsSection[] = [
     ],
   },
   {
+    id: "contacts",
+    title: "Phone and Google contacts",
+    bullets: [
+      "UR asks for contacts only after you tap Import Google contacts or Find people from phone contacts.",
+      "The phone app asks the phone for permission first. Only email addresses are sent, so UR can match people who already have an account. Phone numbers, addresses, and the rest of the address book stay on the phone.",
+      "UR does not add friends from contacts by itself. You choose who to invite. The other person must accept.",
+      "A match list is temporary. Unmatched contact emails are not shown back to you and are not kept as a copy of your address book.",
+    ],
+  },
+  {
     id: "cookies",
     title: "Cookies and bot check",
     bullets: [

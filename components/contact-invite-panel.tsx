@@ -5,11 +5,21 @@ import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
 import {
   emailsFromPickedContacts,
-  PHONE_APP_CONTACTS_NOTE,
   PHONE_CONTACTS_UNAVAILABLE_NOTE,
   phoneContactsPickerAvailable,
   type PhoneContactsNavigator,
 } from "@/lib/phone-contacts";
+import {
+  collectNativeContactEmails,
+  NATIVE_PHONE_CONTACTS_BUTTON,
+  NATIVE_PHONE_CONTACTS_DENIED,
+  NATIVE_PHONE_CONTACTS_EMPTY,
+  NATIVE_PHONE_CONTACTS_NOTE,
+} from "@/lib/native-phone-contacts";
+import {
+  loadNativeContactsFromDevice,
+  requestNativeContactsPermission,
+} from "@/lib/native-phone-contacts-device";
 
 type Props = {
   onInvited: () => void;
@@ -99,6 +109,34 @@ export function ContactInvitePanel({ onInvited }: Props) {
     }
   }
 
+  async function findNativePhoneContacts(): Promise<void> {
+    try {
+      const collected = await collectNativeContactEmails({
+        requestPermission: requestNativeContactsPermission,
+        loadContacts: loadNativeContactsFromDevice,
+      });
+      if (collected.permission !== "granted") {
+        setNote(NATIVE_PHONE_CONTACTS_DENIED);
+        return;
+      }
+      if (collected.emails.length === 0) {
+        setNote(NATIVE_PHONE_CONTACTS_EMPTY);
+        return;
+      }
+      const result = await matchPicked.mutateAsync({ emails: collected.emails });
+      const truncatedNote = collected.truncated
+        ? " Only the first 200 contact emails were checked."
+        : "";
+      setNote(
+        result.matchCount
+          ? `Choose who to invite. They still have to accept the friend request.${truncatedNote}`
+          : `None of those contacts have a UR account yet. Type an email if you know it.${truncatedNote}`,
+      );
+    } catch {
+      setNote("Phone contacts were not shared. You can import Google contacts or type an email.");
+    }
+  }
+
   return (
     <View style={{ gap: 10 }}>
       <Text style={{ color: colors.gold, fontSize: 12, lineHeight: 18 }}>
@@ -134,10 +172,23 @@ export function ContactInvitePanel({ onInvited }: Props) {
         >
           <Text style={{ color: "#fff", fontWeight: "700" }}>Pick from phone contacts</Text>
         </Pressable>
-      ) : (
+      ) : Platform.OS === "web" ? (
         <Text style={{ color: colors.gold, fontSize: 12, lineHeight: 18 }}>
-          {Platform.OS === "web" ? PHONE_CONTACTS_UNAVAILABLE_NOTE : PHONE_APP_CONTACTS_NOTE}
+          {PHONE_CONTACTS_UNAVAILABLE_NOTE}
         </Text>
+      ) : (
+        <>
+          <Text style={{ color: colors.gold, fontSize: 12, lineHeight: 18 }}>
+            {NATIVE_PHONE_CONTACTS_NOTE}
+          </Text>
+          <Pressable
+            disabled={matchPicked.isPending}
+            onPress={() => void findNativePhoneContacts()}
+            style={{ backgroundColor: colors.primary, borderRadius: 10, padding: 14, alignItems: "center" }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "700" }}>{NATIVE_PHONE_CONTACTS_BUTTON}</Text>
+          </Pressable>
+        </>
       )}
 
       {note ? (

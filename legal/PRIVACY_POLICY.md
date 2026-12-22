@@ -30,6 +30,13 @@ Please read this Privacy Policy carefully. If you do not agree with our policies
 - Bank account information (for payouts)
 - Creator profile details and pricing information
 
+**Phone contacts and Google contacts:**
+- UR asks for contacts only after you tap Import Google contacts or Find people from phone contacts
+- The phone app asks permission first
+- Only email addresses are used to match people who already have a UR account
+- Phone numbers, addresses, and the rest of the address book stay on the phone
+- You choose who to invite. The other person must accept. UR does not add friends from contacts by itself
+
 ### 2.2 Information Collected Automatically
 
 **Device Information:**
