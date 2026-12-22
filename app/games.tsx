@@ -31,6 +31,8 @@ import { useBillingState } from "@/hooks/use-billing-state";
 import type { UsStateCode } from "@/lib/us-state-taxes";
 import { useEffect } from "react";
 import { SiteConnectPanel } from "@/components/site-connect-panel";
+import { TableGamePanel } from "@/components/table-game-panel";
+import { GAMES_PAGE_TABS, TABLE_GAME_TITLES, type GamesPageTab } from "@/lib/table-games/ids";
 
 export default function GamesScreen() {
   const colors = useColors();
@@ -45,6 +47,7 @@ export default function GamesScreen() {
   const [acceptedNoRefund, setAcceptedNoRefund] = useState(false);
   const [downloaded, setDownloaded] = useState<PlayableGameSpec[]>([]);
   const { stateCode: billingState, setStateCode: setBillingState } = useBillingState();
+  const [pageTab, setPageTab] = useState<GamesPageTab>("glow");
 
   useEffect(() => {
     void listDownloadedGamePacks().then((packs) => setDownloaded(packs.map((p) => p.spec)));
@@ -53,6 +56,12 @@ export default function GamesScreen() {
   const access = catalog.data?.access;
   const canPlay = Boolean(access?.canPlay);
   const extraMoves = access?.extraMoves ?? 0;
+  const tableSession = trpc.games.tableSession.useQuery(undefined, { enabled: canPlay });
+  const saveTableTab = trpc.games.saveTableTab.useMutation();
+
+  useEffect(() => {
+    if (tableSession.data?.selectedTab) setPageTab(tableSession.data.selectedTab);
+  }, [tableSession.data?.selectedTab]);
 
   const playQuery = trpc.games.play.useQuery(
     { gameId: playing?.id ?? PULSE_ORBS_SPEC.id },
@@ -130,6 +139,39 @@ export default function GamesScreen() {
             {catalog.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
             {accessBlock}
 
+            {canPlay ? (
+              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.h, { color: colors.foreground }]}>Game tabs</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {GAMES_PAGE_TABS.map((tab) => {
+                    const label = tab === "glow" ? "UR Glow" : TABLE_GAME_TITLES[tab];
+                    const on = pageTab === tab;
+                    return (
+                      <AppPressable
+                        key={tab}
+                        onPress={() => {
+                          setPageTab(tab);
+                          saveTableTab.mutate({ selectedTab: tab });
+                        }}
+                        style={[
+                          styles.btn,
+                          { backgroundColor: on ? colors.primary : colors.surface, borderWidth: 1, borderColor: colors.gold },
+                        ]}
+                      >
+                        <Text pointerEvents="none" style={[styles.btnText, { color: on ? "#fff" : colors.foreground }]}>
+                          {label}
+                        </Text>
+                      </AppPressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
+            {canPlay && pageTab !== "glow" ? <TableGamePanel gameId={pageTab} /> : null}
+
+            {pageTab === "glow" ? (
+            <>
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text style={[styles.h, { color: colors.foreground }]}>Public games</Text>
               {games.map((game) => (
@@ -247,6 +289,8 @@ export default function GamesScreen() {
                   </Text>
                 </AppPressable>
               </View>
+            ) : null}
+            </>
             ) : null}
 
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

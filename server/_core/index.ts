@@ -46,6 +46,7 @@ import { hydrateAccessGrantsFromDatabase, hydratePaidMembershipsFromDatabase } f
 import { hydrateAiFeedMutesFromDatabase } from "./ai-free-board-service";
 import { hydrateAiSubscriptionsFromDatabase } from "./ai-subscription-service";
 import { hydrateGamesCatalogFromDatabase } from "./games-catalog-service";
+import { hydrateTableGamesFromDatabase } from "./table-games-service";
 import { hydrateGameUnlocksFromDatabase } from "./games-access-service";
 import { hydrateGameBuildControlFromDatabase } from "./game-build-control-service";
 import { hydrateWebsiteRequestsFromDatabase } from "./website-request-service";
@@ -332,6 +333,7 @@ async function startServer() {
   void hydrateAiFeedMutesFromDatabase();
   void hydrateAiSubscriptionsFromDatabase();
   void hydrateGamesCatalogFromDatabase();
+  void hydrateTableGamesFromDatabase();
   void hydrateGameUnlocksFromDatabase();
   void hydrateGameBuildControlFromDatabase();
   void hydrateWebsiteRequestsFromDatabase();

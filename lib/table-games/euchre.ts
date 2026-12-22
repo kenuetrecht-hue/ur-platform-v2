@@ -1,0 +1,342 @@
+import {
+  makeDeck24,
+  otherSameColor,
+  shuffle,
+  sortHand,
+  SUITS,
+  type PlayingCard,
+  type Suit,
+} from "./cards";
+import { findCard, nextSeat, removeCard, teamOf, type Seat, type TrickPlay } from "./trick";
+
+export type EuchrePhase = "bid1" | "bid2" | "dealerDiscard" | "playing" | "handOver" | "gameOver";
+
+export type EuchreState = {
+  gameId: "euchre";
+  hands: PlayingCard[][];
+  kitty: PlayingCard[];
+  upcard: PlayingCard;
+  phase: EuchrePhase;
+  turn: Seat;
+  dealer: Seat;
+  trump: Suit | null;
+  maker: Seat | null;
+  alone: boolean;
+  sittingOut: Seat | null;
+  passed: number;
+  trick: TrickPlay[];
+  lead: Seat;
+  tricksWon: [number, number];
+  scores: [number, number];
+  lastTrick: TrickPlay[];
+  message: string;
+};
+
+export function euchreSuit(card: PlayingCard, trump: Suit | null): Suit {
+  if (trump && card.rank === "J" && card.suit === otherSameColor(trump)) return trump;
+  return card.suit;
+}
+
+function isRight(card: PlayingCard, trump: Suit): boolean {
+  return card.rank === "J" && card.suit === trump;
+}
+
+function isLeft(card: PlayingCard, trump: Suit): boolean {
+  return card.rank === "J" && card.suit === otherSameColor(trump);
+}
+
+function trumpRank(card: PlayingCard, trump: Suit): number {
+  if (isRight(card, trump)) return 20;
+  if (isLeft(card, trump)) return 19;
+  return ["9", "10", "Q", "K", "A"].indexOf(card.rank) + 10;
+}
+
+function offRank(card: PlayingCard): number {
+  return ["9", "10", "J", "Q", "K", "A"].indexOf(card.rank);
+}
+
+function deal(): { hands: PlayingCard[][]; kitty: PlayingCard[]; upcard: PlayingCard } {
+  const deck = shuffle(makeDeck24());
+  const hands = [0, 1, 2, 3].map((seat) => deck.slice(seat * 5, seat * 5 + 5));
+  const kitty = deck.slice(20);
+  return { hands: hands.map((hand) => sortHand(hand)), kitty, upcard: kitty[0]! };
+}
+
+export function createEuchreGame(scores: [number, number] = [0, 0], dealer: Seat = 3): EuchreState {
+  const dealt = deal();
+  const first = nextSeat(dealer);
+  return {
+    gameId: "euchre",
+    hands: dealt.hands,
+    kitty: dealt.kitty,
+    upcard: dealt.upcard,
+    phase: "bid1",
+    turn: first,
+    dealer,
+    trump: null,
+    maker: null,
+    alone: false,
+    sittingOut: null,
+    passed: 0,
+    trick: [],
+    lead: first,
+    tricksWon: [0, 0],
+    scores,
+    lastTrick: [],
+    message: `The upcard is ${dealt.upcard.rank} of ${dealt.upcard.suit}. Order it up or pass.`,
+  };
+}
+
+function strength(hand: PlayingCard[], trump: Suit): number {
+  return hand.reduce((sum, card) => {
+    if (euchreSuit(card, trump) !== trump) return sum + (card.rank === "A" ? 1 : 0);
+    return sum + trumpRank(card, trump) / 6;
+  }, 0);
+}
+
+function beginPlay(state: EuchreState, trump: Suit, maker: Seat, alone: boolean): EuchreState {
+  const sittingOut = alone ? ((maker + 2) % 4) as Seat : null;
+  let lead = nextSeat(state.dealer);
+  if (sittingOut === lead) lead = nextSeat(lead);
+  return {
+    ...state,
+    trump,
+    maker,
+    alone,
+    sittingOut,
+    phase: "playing",
+    trick: [],
+    lead,
+    turn: lead,
+    tricksWon: [0, 0],
+    hands: state.hands.map((hand) => sortHand(hand, trump)),
+    message: `${trump} is trump. Play a card.`,
+  };
+}
+
+function afterBid1(state: EuchreState, humanSeats: number[] = [0]): EuchreState {
+  let next = state;
+  let guard = 0;
+  while (next.phase === "bid1" && !humanSeats.includes(next.turn) && guard < 4) {
+    if (strength(next.hands[next.turn]!, next.upcard.suit) >= 4.2) {
+      return orderUp(next, next.turn, false, humanSeats);
+    }
+    next = { ...next, turn: nextSeat(next.turn), passed: next.passed + 1 };
+    guard += 1;
+    if (next.passed >= 4) {
+      return { ...next, phase: "bid2", turn: nextSeat(next.dealer), passed: 0, message: "Second round. Name trump or pass." };
+    }
+  }
+  return next;
+}
+
+function orderUp(state: EuchreState, maker: Seat, alone: boolean, humanSeats: number[] = [0]): EuchreState {
+  const trump = state.upcard.suit;
+  const dealerHand = [...state.hands[state.dealer]!, state.upcard];
+  const discard = [...dealerHand].sort((a, b) => {
+    const aTrump = euchreSuit(a, trump) === trump ? 1 : 0;
+    const bTrump = euchreSuit(b, trump) === trump ? 1 : 0;
+    if (aTrump !== bTrump) return aTrump - bTrump;
+    return offRank(a) - offRank(b);
+  })[0]!;
+  const hands = state.hands.map((hand, seat) =>
+    seat === state.dealer ? sortHand(dealerHand.filter((card) => card.id !== discard.id), trump) : hand,
+  );
+  const next: EuchreState = {
+    ...state,
+    hands,
+    trump,
+    maker,
+    alone,
+    phase: humanSeats.includes(state.dealer) ? "dealerDiscard" : "playing",
+    message: humanSeats.includes(state.dealer) ? "Pick up the upcard and discard one card." : "Trump is ordered up.",
+  };
+  if (humanSeats.includes(state.dealer)) {
+    return {
+      ...next,
+      hands: state.hands.map((hand, seat) => (seat === state.dealer ? sortHand(dealerHand, trump) : hand)),
+      turn: state.dealer,
+    };
+  }
+  return beginPlay({ ...next, hands }, trump, maker, alone);
+}
+
+export function applyEuchreAction(
+  state: EuchreState,
+  action:
+    | { kind: "pass" }
+    | { kind: "order"; alone?: boolean }
+    | { kind: "call"; suit: Suit; alone?: boolean }
+    | { kind: "discard"; cardId: string }
+    | { kind: "play"; cardId: string }
+    | { kind: "nextHand" },
+  seat: Seat = 0,
+  humanSeats: number[] = [0],
+): EuchreState {
+  if (action.kind === "nextHand") {
+    if (state.phase !== "handOver") return { ...state, message: "The hand is still going." };
+    return startEuchreComputer(createEuchreGame(state.scores, nextSeat(state.dealer)), humanSeats);
+  }
+  if (state.turn !== seat && !(action.kind === "discard" && state.phase === "dealerDiscard" && state.dealer === seat)) {
+    return { ...state, message: "Wait for your turn." };
+  }
+
+  if (action.kind === "pass" && state.phase === "bid1") {
+    const passed = state.passed + 1;
+    if (passed >= 4) {
+      return startEuchreComputer(
+        {
+          ...state,
+          phase: "bid2",
+          turn: nextSeat(state.dealer),
+          passed: 0,
+          message: "Second round. Name trump or pass.",
+        },
+        humanSeats,
+      );
+    }
+    return startEuchreComputer({ ...state, passed, turn: nextSeat(seat), message: "Passed." }, humanSeats);
+  }
+  if (action.kind === "order" && state.phase === "bid1") {
+    return startEuchreComputer(orderUp(state, seat, Boolean(action.alone), humanSeats), humanSeats);
+  }
+  if (action.kind === "pass" && state.phase === "bid2") {
+    if (state.dealer === seat && state.passed >= 3) return { ...state, message: "You must name trump." };
+    const passed = state.passed + 1;
+    return startEuchreComputer({ ...state, passed, turn: nextSeat(seat), message: "Passed." }, humanSeats);
+  }
+  if (action.kind === "call" && state.phase === "bid2") {
+    if (action.suit === state.upcard.suit) return { ...state, message: "Name a different suit." };
+    return startEuchreComputer(beginPlay(state, action.suit, seat, Boolean(action.alone)), humanSeats);
+  }
+  if (action.kind === "discard" && state.phase === "dealerDiscard") {
+    const card = findCard(state.hands[seat]!, action.cardId);
+    if (!card || state.hands[seat]!.length !== 6) return { ...state, message: "Discard one card." };
+    const hands = state.hands.map((hand, index) =>
+      index === seat ? sortHand(removeCard(hand, card.id), state.upcard.suit) : hand,
+    );
+    return startEuchreComputer(beginPlay({ ...state, hands }, state.upcard.suit, state.maker ?? seat, state.alone), humanSeats);
+  }
+  if (action.kind === "play") {
+    const card = findCard(state.hands[seat]!, action.cardId);
+    if (!card || !euchreLegalCards(state, seat).some((row) => row.id === card.id)) {
+      return { ...state, message: "That card is not legal." };
+    }
+    return startEuchreComputer(playCard(state, seat, card), humanSeats);
+  }
+  return { ...state, message: "That euchre action is not legal now." };
+}
+
+export function euchreLegalCards(state: EuchreState, seat: Seat = state.turn): PlayingCard[] {
+  if (state.phase !== "playing" || state.turn !== seat || !state.trump) return [];
+  if (state.sittingOut === seat) return [];
+  const hand = state.hands[seat] ?? [];
+  if (!state.trick.length) return hand;
+  const led = euchreSuit(state.trick[0]!.card, state.trump);
+  const follow = hand.filter((card) => euchreSuit(card, state.trump) === led);
+  return follow.length ? follow : hand;
+}
+
+function trickWinner(trick: TrickPlay[], trump: Suit): Seat {
+  const led = euchreSuit(trick[0]!.card, trump);
+  let best = trick[0]!;
+  for (const play of trick) {
+    const playTrump = euchreSuit(play.card, trump) === trump;
+    const bestTrump = euchreSuit(best.card, trump) === trump;
+    if (playTrump && !bestTrump) best = play;
+    else if (playTrump && bestTrump && trumpRank(play.card, trump) > trumpRank(best.card, trump)) best = play;
+    else if (!playTrump && !bestTrump && euchreSuit(play.card, trump) === led && offRank(play.card) > offRank(best.card)) {
+      best = play;
+    }
+  }
+  return best.seat;
+}
+
+function scoreHand(state: EuchreState): EuchreState {
+  const makerTeam = teamOf(state.maker ?? 0);
+  const made = state.tricksWon[makerTeam]!;
+  const scores: [number, number] = [...state.scores];
+  if (made >= 3) {
+    const pts = state.alone ? (made === 5 ? 4 : 1) : made === 5 ? 2 : 1;
+    scores[makerTeam] += pts;
+  } else {
+    scores[makerTeam === 0 ? 1 : 0] += 2;
+  }
+  const over = scores[0] >= 10 || scores[1] >= 10;
+  return {
+    ...state,
+    scores,
+    phase: over ? "gameOver" : "handOver",
+    message: over
+      ? `Game over. Your team ${scores[0]}, other team ${scores[1]}.`
+      : `Hand over. Your team ${scores[0]}, other team ${scores[1]}.`,
+  };
+}
+
+function activeSeats(state: EuchreState): number {
+  return state.alone ? 3 : 4;
+}
+
+function nextActive(state: EuchreState, seat: Seat): Seat {
+  let next = nextSeat(seat);
+  if (state.sittingOut === next) next = nextSeat(next);
+  return next;
+}
+
+function playCard(state: EuchreState, seat: Seat, card: PlayingCard): EuchreState {
+  const hands = state.hands.map((hand, index) =>
+    index === seat ? sortHand(removeCard(hand, card.id), state.trump) : hand,
+  );
+  const trick = [...state.trick, { seat, card }];
+  if (trick.length < activeSeats(state)) {
+    return { ...state, hands, trick, turn: nextActive(state, seat), message: "Card played." };
+  }
+  const winner = trickWinner(trick, state.trump!);
+  const tricksWon: [number, number] = [...state.tricksWon];
+  tricksWon[teamOf(winner)] += 1;
+  const lead = winner;
+  const next: EuchreState = {
+    ...state,
+    hands,
+    trick: [],
+    lastTrick: trick,
+    tricksWon,
+    lead,
+    turn: lead,
+    message: "Trick taken.",
+  };
+  if (tricksWon[0] + tricksWon[1] >= 5) return scoreHand(next);
+  return next;
+}
+
+function afterBid2(state: EuchreState, humanSeats: number[] = [0]): EuchreState {
+  let next = state;
+  let guard = 0;
+  while (next.phase === "bid2" && !humanSeats.includes(next.turn) && guard < 5) {
+    const options = SUITS.filter((suit) => suit !== next.upcard.suit);
+    const best = options
+      .map((suit) => ({ suit, value: strength(next.hands[next.turn]!, suit) }))
+      .sort((a, b) => b.value - a.value)[0]!;
+    if (best.value >= 4 || next.turn === next.dealer) {
+      return beginPlay(next, best.suit, next.turn, false);
+    }
+    next = { ...next, turn: nextSeat(next.turn), passed: next.passed + 1 };
+    guard += 1;
+  }
+  return next;
+}
+
+export function startEuchreComputer(state: EuchreState, humanSeats: number[] = [0]): EuchreState {
+  let next = state;
+  if (next.phase === "bid1") next = afterBid1(next, humanSeats);
+  if (next.phase === "bid2") next = afterBid2(next, humanSeats);
+  let guard = 0;
+  while (next.phase === "playing" && !humanSeats.includes(next.turn) && guard < 12) {
+    const legal = euchreLegalCards(next, next.turn);
+    const card = [...legal].sort((a, b) => offRank(b) - offRank(a))[0];
+    if (!card) break;
+    next = playCard(next, next.turn, card);
+    guard += 1;
+  }
+  return next;
+}

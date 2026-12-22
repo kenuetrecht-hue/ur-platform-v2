@@ -1,6 +1,6 @@
 export const GAMES_PAGE_TITLE = "UR Games";
 export const GAMES_PAGE_SUBTITLE =
-  "Short match games in UR gold and indigo. Learning and specialist subjects — not a copy of another company's game.";
+  "UR Glow plus card and board tables in UR gold and indigo. Each game has its own tab and rules.";
 export const GAMES_OWNER_BUILD_COPY =
   "Each week you get one public slot. Type a UR idea, press Build this week, then review the spec and Publish. GameForge fills a UR title, site colors, moves, and levels — never runnable code and never another company's world. Members can still build private UR games to play.";
 export const GAMES_NO_ACCESS_COPY =

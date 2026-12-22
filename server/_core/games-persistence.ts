@@ -156,6 +156,212 @@ export async function ensureGamesTables(): Promise<void> {
       PRIMARY KEY (id)
     )
   `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberTableGames (
+      userId varchar(128) NOT NULL,
+      gameId varchar(32) NOT NULL,
+      stateJson text NOT NULL,
+      viewTab varchar(8) NOT NULL,
+      updatedAt varchar(40) NOT NULL,
+      PRIMARY KEY (userId, gameId)
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberTableGamesUi (
+      userId varchar(128) NOT NULL,
+      selectedTab varchar(32) NOT NULL,
+      updatedAt varchar(40) NOT NULL,
+      PRIMARY KEY (userId)
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS sharedGameTables (
+      id varchar(64) NOT NULL,
+      gameId varchar(32) NOT NULL,
+      hostUserId varchar(128) NOT NULL,
+      payloadJson text NOT NULL,
+      updatedAt varchar(40) NOT NULL,
+      PRIMARY KEY (id),
+      KEY sharedGameTables_host (hostUserId)
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS sharedGameInvites (
+      id varchar(64) NOT NULL,
+      tableId varchar(64) NOT NULL,
+      gameId varchar(32) NOT NULL,
+      fromUserId varchar(128) NOT NULL,
+      toUserId varchar(128) NOT NULL,
+      seat int NOT NULL,
+      status varchar(16) NOT NULL,
+      createdAt varchar(40) NOT NULL,
+      PRIMARY KEY (id),
+      KEY sharedGameInvites_to (toUserId),
+      KEY sharedGameInvites_table (tableId)
+    )
+  `);
+}
+
+export type StoredTableGame = {
+  userId: string;
+  gameId: string;
+  stateJson: string;
+  viewTab: string;
+  updatedAt: string;
+};
+
+export type StoredTableGamesUi = {
+  userId: string;
+  selectedTab: string;
+  updatedAt: string;
+};
+
+export async function saveMemberTableGame(row: StoredTableGame): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO memberTableGames (userId, gameId, stateJson, viewTab, updatedAt)
+      VALUES (${row.userId}, ${row.gameId}, ${row.stateJson}, ${row.viewTab}, ${row.updatedAt})
+      ON DUPLICATE KEY UPDATE
+        stateJson = VALUES(stateJson),
+        viewTab = VALUES(viewTab),
+        updatedAt = VALUES(updatedAt)
+    `);
+  } catch (error) {
+    console.warn("[games] save table game failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadMemberTableGames(): Promise<StoredTableGame[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM memberTableGames`);
+    return rowsOf<StoredTableGame>(result).filter(
+      (row) => typeof row.userId === "string" && typeof row.gameId === "string" && typeof row.stateJson === "string",
+    );
+  } catch (error) {
+    console.warn("[games] load table games failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+export async function saveMemberTableGamesUi(row: StoredTableGamesUi): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO memberTableGamesUi (userId, selectedTab, updatedAt)
+      VALUES (${row.userId}, ${row.selectedTab}, ${row.updatedAt})
+      ON DUPLICATE KEY UPDATE
+        selectedTab = VALUES(selectedTab),
+        updatedAt = VALUES(updatedAt)
+    `);
+  } catch (error) {
+    console.warn("[games] save table ui failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export type StoredSharedGameTable = {
+  id: string;
+  gameId: string;
+  hostUserId: string;
+  payloadJson: string;
+  updatedAt: string;
+};
+
+export type StoredSharedGameInvite = {
+  id: string;
+  tableId: string;
+  gameId: string;
+  fromUserId: string;
+  toUserId: string;
+  seat: number;
+  status: string;
+  createdAt: string;
+};
+
+export async function saveSharedGameTable(row: StoredSharedGameTable): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO sharedGameTables (id, gameId, hostUserId, payloadJson, updatedAt)
+      VALUES (${row.id}, ${row.gameId}, ${row.hostUserId}, ${row.payloadJson}, ${row.updatedAt})
+      ON DUPLICATE KEY UPDATE
+        payloadJson = VALUES(payloadJson),
+        updatedAt = VALUES(updatedAt)
+    `);
+  } catch (error) {
+    console.warn("[games] save shared table failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadSharedGameTables(): Promise<StoredSharedGameTable[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM sharedGameTables`);
+    return rowsOf<StoredSharedGameTable>(result).filter(
+      (row) => typeof row.id === "string" && typeof row.payloadJson === "string",
+    );
+  } catch (error) {
+    console.warn("[games] load shared tables failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+export async function saveSharedGameInvite(row: StoredSharedGameInvite): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO sharedGameInvites (id, tableId, gameId, fromUserId, toUserId, seat, status, createdAt)
+      VALUES (${row.id}, ${row.tableId}, ${row.gameId}, ${row.fromUserId}, ${row.toUserId}, ${row.seat}, ${row.status}, ${row.createdAt})
+      ON DUPLICATE KEY UPDATE
+        status = VALUES(status),
+        seat = VALUES(seat)
+    `);
+  } catch (error) {
+    console.warn("[games] save table invite failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadSharedGameInvites(): Promise<StoredSharedGameInvite[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM sharedGameInvites`);
+    return rowsOf<StoredSharedGameInvite>(result).filter(
+      (row) => typeof row.id === "string" && typeof row.tableId === "string",
+    );
+  } catch (error) {
+    console.warn("[games] load table invites failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+export async function loadMemberTableGamesUi(): Promise<StoredTableGamesUi[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM memberTableGamesUi`);
+    return rowsOf<StoredTableGamesUi>(result).filter(
+      (row) => typeof row.userId === "string" && typeof row.selectedTab === "string",
+    );
+  } catch (error) {
+    console.warn("[games] load table ui failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
 }
 
 function specRow(spec: PlayableGameSpec, userId: string) {

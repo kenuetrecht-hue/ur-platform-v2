@@ -51,6 +51,30 @@ import {
   queueWaitingGameIdea,
   setGameBuildingEnabled,
 } from "../_core/game-build-control-service";
+import {
+  getTableGamesUi,
+  loadOrStartTableGame,
+  loadTableGameForViewer,
+  playTableGameAction,
+  saveTableGamesUi,
+  saveTableGameView,
+} from "../_core/table-games-service";
+import {
+  acceptTableInvite,
+  assertCanSeeTable,
+  declineTableInvite,
+  inviteFriendToTable,
+  listInviteFriends,
+  listInvitesForUser,
+  viewForUser,
+} from "../_core/table-invite-service";
+import {
+  gamesPageTabSchema,
+  tableGameActionSchema,
+  tableGameIdSchema,
+  tableViewSchema,
+} from "../../lib/table-games/save-schema";
+import { TABLE_GAME_RULES } from "../../lib/table-games/rules";
 
 const clientPlatformSchema = z.enum(["web", "native"]);
 const SITE_BRIEF_MAX = 400;
@@ -309,4 +333,156 @@ export const gamesRouter = router({
   reviewWebsiteRequest: ownerProcedure
     .input(z.object({ requestId: z.string().trim().min(6).max(64), approve: z.boolean() }))
     .mutation(({ input }) => ownerReviewWebsiteRequest(input)),
+
+  tableSession: secureProcedure("games").query(({ ctx }) => {
+    gamesGate(ctx.isPlatformOwner);
+    assertCanPlayGames({
+      userId: String(ctx.user.id),
+      email: ctx.user.email,
+      isPlatformOwner: ctx.isPlatformOwner,
+    });
+    return getTableGamesUi(String(ctx.user.id));
+  }),
+
+  saveTableTab: secureProcedure("games")
+    .input(z.object({ selectedTab: gamesPageTabSchema }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      return saveTableGamesUi(String(ctx.user.id), input.selectedTab);
+    }),
+
+  loadTableGame: secureProcedure("games")
+    .input(z.object({ gameId: tableGameIdSchema }))
+    .query(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const saved = loadTableGameForViewer(String(ctx.user.id), input.gameId);
+      return {
+        gameId: input.gameId,
+        tableId: saved.tableId,
+        mySeat: saved.mySeat,
+        seats: saved.seats,
+        state: saved.state,
+        viewTab: saved.viewTab,
+        rules: TABLE_GAME_RULES[input.gameId],
+        invites: listInvitesForUser(String(ctx.user.id))
+          .filter((row) => row.gameId === input.gameId)
+          .map((row) => ({ ...row, incoming: row.toUserId === String(ctx.user.id) })),
+        friends: listInviteFriends(String(ctx.user.id)),
+        updatedAt: saved.updatedAt,
+      };
+    }),
+
+  saveTableView: secureProcedure("games")
+    .input(z.object({ gameId: tableGameIdSchema, viewTab: tableViewSchema }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const saved = saveTableGameView(String(ctx.user.id), input.gameId, input.viewTab);
+      return { gameId: input.gameId, viewTab: saved.viewTab, updatedAt: saved.updatedAt };
+    }),
+
+  playTableGame: secureProcedure("games")
+    .input(z.object({ gameId: tableGameIdSchema, action: tableGameActionSchema }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const saved = playTableGameAction(String(ctx.user.id), input.gameId, input.action);
+      const view = loadTableGameForViewer(String(ctx.user.id), input.gameId);
+      return {
+        gameId: input.gameId,
+        tableId: view.tableId,
+        mySeat: view.mySeat,
+        seats: view.seats,
+        state: view.state,
+        viewTab: saved.viewTab,
+        rules: TABLE_GAME_RULES[input.gameId],
+        invites: listInvitesForUser(String(ctx.user.id))
+          .filter((row) => row.gameId === input.gameId)
+          .map((row) => ({ ...row, incoming: row.toUserId === String(ctx.user.id) })),
+        friends: listInviteFriends(String(ctx.user.id)),
+        updatedAt: saved.updatedAt,
+      };
+    }),
+
+  inviteTableFriend: secureProcedure("games")
+    .input(z.object({ gameId: tableGameIdSchema, friendUserId: z.string().trim().min(1).max(128) }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const userId = String(ctx.user.id);
+      const current = loadOrStartTableGame(userId, input.gameId);
+      const result = inviteFriendToTable({
+        userId,
+        userName: sanitizeUserText(ctx.user.name || ctx.user.email || "Player", 80),
+        gameId: input.gameId,
+        friendUserId: sanitizeUserText(input.friendUserId, 128),
+        state: current.state,
+        viewTab: current.viewTab,
+      });
+      return { invite: result.invite, tableId: result.table.id };
+    }),
+
+  acceptTableInvite: secureProcedure("games")
+    .input(z.object({ inviteId: z.string().trim().min(8).max(64) }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const table = acceptTableInvite(
+        String(ctx.user.id),
+        input.inviteId,
+        sanitizeUserText(ctx.user.name || ctx.user.email || "Friend", 80),
+      );
+      return viewForUser(table, String(ctx.user.id));
+    }),
+
+  declineTableInvite: secureProcedure("games")
+    .input(z.object({ inviteId: z.string().trim().min(8).max(64) }))
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      return declineTableInvite(String(ctx.user.id), input.inviteId);
+    }),
+
+  loadSharedTable: secureProcedure("games")
+    .input(z.object({ tableId: z.string().trim().min(8).max(64) }))
+    .query(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      const table = assertCanSeeTable(String(ctx.user.id), input.tableId);
+      return viewForUser(table, String(ctx.user.id));
+    }),
 });
