@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { createGzip } from "zlib";
 
-const SKIP_PATHS = ["/api/age-kyc/", "/manus-storage/", "/api/ws/", "/api/oauth/", "/api/site-connect/"];
+const SKIP_PATHS = ["/api/age-kyc/", "/manus-storage/", "/api/ws/", "/api/oauth/", "/api/site-connect/", "/api/contacts/"];
 const COMPRESSIBLE = /json|text|javascript|xml|svg|urlencoded/i;
 
 export function shouldGzipResponse(params: {

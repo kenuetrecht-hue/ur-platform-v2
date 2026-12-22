@@ -6,6 +6,7 @@ import dns from "dns/promises";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerSiteConnectRoutes } from "./site-connect-routes";
+import { registerGoogleContactsRoutes } from "./google-contacts-routes";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -168,6 +169,7 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerSiteConnectRoutes(app);
+  registerGoogleContactsRoutes(app);
   registerAgeKycFastRoute(app);
   registerOwnerSocialUploadRoute(app);
   registerMemberFeedUploadRoute(app);

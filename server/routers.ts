@@ -55,6 +55,7 @@ import { memberSafetyRouter } from "./routers/member-safety-router";
 import { specialistToolsRouter } from "./routers/specialist-tools-router";
 import { gamesRouter } from "./routers/games-router";
 import { siteConnectRouter } from "./routers/site-connect-router";
+import { contactsRouter } from "./routers/contacts-router";
 import { destroyAllSessionsForUser } from "./_core/forge-session-manager";
 import { getAgeKycPublicStatus } from "./_core/age-kyc-service";
 import { isSupabaseAuthReachable } from "./supabase-auth";
@@ -280,6 +281,7 @@ export const appRouter = router({
   specialistTools: specialistToolsRouter,
   games: gamesRouter,
   siteConnect: siteConnectRouter,
+  contacts: contactsRouter,
 });
 
 export type AppRouter = typeof appRouter;

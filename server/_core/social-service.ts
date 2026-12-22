@@ -347,6 +347,19 @@ export function resolveUserIdByEmail(email: string): string | null {
   return emailIndex.get(email.toLowerCase().trim()) ?? null;
 }
 
+export function friendshipStatusBetween(
+  userId: string,
+  otherUserId: string,
+): FriendshipStatus | "none" {
+  for (const f of friendships.values()) {
+    const pair =
+      (f.userId === userId && f.friendUserId === otherUserId) ||
+      (f.userId === otherUserId && f.friendUserId === userId);
+    if (pair) return f.status;
+  }
+  return "none";
+}
+
 export function sendFriendRequest(params: {
   fromUserId: string;
   fromEmail: string;

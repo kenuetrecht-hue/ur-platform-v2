@@ -19,6 +19,7 @@ import { FriendVideoCallPanel, primeCallAudio } from "@/components/friend-video-
 import { SocialFeedPanel } from "@/components/social-feed-panel";
 import { SocialHubTabBar, type SocialHubTab } from "@/components/social-hub-tab-bar";
 import { InternetCenterMailPanel } from "@/components/internet-center-mail-panel";
+import { ContactInvitePanel } from "@/components/contact-invite-panel";
 import { CreatorTipButton } from "@/components/creator-tip-button";
 import { CreatorCallButton } from "@/components/creator-call-button";
 import { brandHighlightSurface } from "@/lib/brand-theme";
@@ -44,7 +45,12 @@ export function SocialHubPanel() {
   const [ringNote, setRingNote] = useState<string | null>(null);
   const ringKey = trpc.social.callRingPublicKey.useQuery(undefined, { staleTime: 60_000 });
   const registerRing = trpc.social.registerCallRing.useMutation();
-  const params = useLocalSearchParams<{ creatorCall?: string; creator?: string }>();
+  const params = useLocalSearchParams<{
+    creatorCall?: string;
+    creator?: string;
+    tab?: string;
+    contacts?: string;
+  }>();
   const startedPaidCall = useRef<string | null>(null);
 
   const dash = trpc.social.dashboard.useQuery();
@@ -136,6 +142,10 @@ export function SocialHubPanel() {
     startedPaidCall.current = creatorId;
     startPaidCreatorCall.mutate({ creatorUserId: creatorId });
   }, [params.creatorCall, params.creator]);
+
+  useEffect(() => {
+    if (params.tab === "friends" || params.contacts) setTab("friends");
+  }, [params.tab, params.contacts]);
 
   const openCall = (roomId: string, peerUserId: string, asCaller: boolean) => {
     primeCallAudio();
@@ -235,6 +245,7 @@ export function SocialHubPanel() {
             <Text style={{ color: colors.gold, fontSize: 12 }}>
               Add friends by email, then send them mail from the Internet Center.
             </Text>
+            <ContactInvitePanel onInvited={() => void utils.social.dashboard.invalidate()} />
             <TextInput
               value={friendEmail}
               onChangeText={setFriendEmail}
@@ -242,6 +253,7 @@ export function SocialHubPanel() {
               placeholderTextColor={colors.gold}
               autoCapitalize="none"
               keyboardType="email-address"
+              maxLength={254}
               style={[styles.input, { borderColor: colors.border, color: colors.gold, backgroundColor: "transparent" }]}
             />
             <Pressable
