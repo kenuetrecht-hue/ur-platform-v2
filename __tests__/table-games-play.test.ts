@@ -10,6 +10,8 @@ import { applyTableGameAction, createTableGame } from "../lib/table-games/sessio
 import { applySpadesBid, playSpadesComputer, spadesLegalCards } from "../lib/table-games/spades";
 import { TABLE_GAME_IDS } from "../lib/table-games/ids";
 import { TABLE_AVATAR_PRICE_CENTS } from "../lib/table-games/avatars";
+import { fanSpan, planHandFan, planOpponentFan } from "../lib/table-games/card-fan";
+import { gamesPlayPath, parsePlayGameParam } from "../lib/table-games/play-path";
 import { relativeSeat, seatsAroundTable } from "../lib/table-games/seat-layout";
 import { seatLookView } from "../server/_core/table-seat-look-service";
 import { GAME_EXTRA_MOVES_CENTS } from "../lib/games-pricing";
@@ -252,5 +254,57 @@ describe("table games start, lead, and seat looks", () => {
     expect(panel).toContain("ComputerAvatar");
     expect(panel).toContain("nearCards");
     expect(panel).toContain("OpponentCards");
+  });
+
+  it("fans every card hand so ranks stay readable on a phone", () => {
+    const euchre = planHandFan({ count: 5, cardWidth: 34, available: 248, minPeek: 16 });
+    expect(euchre.rows).toBe(1);
+    expect(euchre.peek).toBeGreaterThanOrEqual(16);
+    expect(fanSpan(5, 34, euchre.peek)).toBeLessThanOrEqual(248);
+
+    const hearts = planHandFan({ count: 13, cardWidth: 34, available: 248, minPeek: 16 });
+    expect(hearts.peek).toBeGreaterThanOrEqual(10);
+    const heartsRow = Math.min(hearts.perRow, 13);
+    expect(fanSpan(heartsRow, 34, hearts.peek)).toBeLessThanOrEqual(248);
+
+    const pinochle = planHandFan({ count: 12, cardWidth: 34, available: 248, minPeek: 16 });
+    expect(pinochle.peek).toBeGreaterThanOrEqual(10);
+
+    const side = planOpponentFan({ count: 13, cardSize: 38, available: 168, minPeek: 11 });
+    expect(side.peek).toBeGreaterThanOrEqual(8);
+    expect(fanSpan(side.shown, 38, side.peek)).toBeGreaterThan(38);
+
+    const panel = readFileSync("components/table-game-panel.tsx", "utf8");
+    expect(panel).toContain("HandFan");
+    expect(panel).toContain("planHandFan");
+    expect(panel).toContain("FourSeatTable");
+    expect(panel).toContain("TwoSeatTable");
+    expect(panel).toContain("boardSlot");
+    expect(panel).not.toContain("sideCardOverlap");
+    expect(panel).not.toContain("marginTop: -34");
+    for (const game of ["EuchrePlay", "PinochlePlay", "SpadesPlay", "HeartsPlay"]) {
+      expect(panel).toContain(game);
+    }
+    expect(panel).toContain("ChessPlay");
+    expect(panel).toContain("CheckersPlay");
+    expect(panel).toContain("BackgammonPlay");
+  });
+
+  it("opens each game on its own play screen path", () => {
+    expect(gamesPlayPath("euchre")).toBe("/games/play/euchre");
+    expect(gamesPlayPath("pinochle")).toBe("/games/play/pinochle");
+    expect(gamesPlayPath("spades")).toBe("/games/play/spades");
+    expect(gamesPlayPath("hearts")).toBe("/games/play/hearts");
+    expect(gamesPlayPath("chess")).toBe("/games/play/chess");
+    expect(gamesPlayPath("checkers")).toBe("/games/play/checkers");
+    expect(gamesPlayPath("backgammon")).toBe("/games/play/backgammon");
+    expect(gamesPlayPath("glow")).toBe("/games/play/glow");
+    expect(parsePlayGameParam("euchre")).toBe("euchre");
+    expect(parsePlayGameParam("nope")).toBeNull();
+    const play = readFileSync("app/games/play/[game].tsx", "utf8");
+    expect(play).toContain("TableGamePanel");
+    expect(play).toContain("fullPlay");
+    expect(play).toContain("Back to games");
+    expect(play).toContain("Rules");
   });
 });

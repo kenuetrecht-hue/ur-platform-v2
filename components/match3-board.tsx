@@ -11,6 +11,7 @@ import {
 } from "@/lib/match3-engine";
 import type { PlayableGameSpec } from "@/lib/match3-game-spec";
 import { GAME_EXTRA_MOVES_COUNT } from "@/lib/games-pricing";
+import { MATCH3_TILE_GAP, match3GridWidth, match3TileSize } from "@/lib/match3-layout";
 import { loadMatch3Progress, saveMatch3Progress } from "@/lib/match3-progress-store";
 
 type Props = {
@@ -18,9 +19,10 @@ type Props = {
   extraMovesReady?: number;
   onNeedExtraMoves?: () => void;
   onUseExtraMoves?: () => Promise<number | void>;
+  fullPlay?: boolean;
 };
 
-const TILE_GAP = 4;
+const TILE_GAP = MATCH3_TILE_GAP;
 const SAME_TILE_GUARD_MS = 70;
 
 function startLevel(spec: PlayableGameSpec, level: number): Match3Snapshot {
@@ -39,7 +41,7 @@ function startLevel(spec: PlayableGameSpec, level: number): Match3Snapshot {
   );
 }
 
-export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUseExtraMoves }: Props) {
+export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUseExtraMoves, fullPlay = false }: Props) {
   const colors = useColors();
   const { width } = useWindowDimensions();
   const [level, setLevel] = useState(1);
@@ -78,10 +80,11 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
     void saveMatch3Progress(spec.id, board);
   }, [board, spec.id, boardReady]);
 
-  const tileSize = useMemo(() => {
-    const maxBoard = Math.min(width - 36, 420);
-    return Math.max(36, Math.floor((maxBoard - TILE_GAP * (spec.cols - 1)) / spec.cols));
-  }, [spec.cols, width]);
+  const tileSize = useMemo(
+    () => match3TileSize(width, spec.cols, TILE_GAP, fullPlay ? 16 : 36),
+    [fullPlay, spec.cols, width],
+  );
+  const gridWidth = match3GridWidth(tileSize, spec.cols, TILE_GAP);
 
   const progress = Math.min(1, board.score / Math.max(1, board.scoreToWin));
 
@@ -97,7 +100,12 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
   }
 
   return (
-    <View style={[styles.wrap, { backgroundColor: "#312E81", borderColor: "#FFD700" }]}>
+    <View
+      style={[
+        styles.wrap,
+        { backgroundColor: "#312E81", borderColor: "#FFD700", marginHorizontal: fullPlay ? 8 : 16 },
+      ]}
+    >
       <Text style={[styles.kicker, { color: colors.gold }]}>
         UR match · Level {board.level} of {board.levelCount}
       </Text>
@@ -112,7 +120,7 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
       </View>
       <Text style={[styles.message, { color: "#FFF4B0" }]}>{board.lastMessage}</Text>
 
-      <View style={styles.grid} pointerEvents={boardReady ? "auto" : "none"}>
+      <View style={[styles.grid, { width: gridWidth }]} pointerEvents={boardReady ? "auto" : "none"}>
         {board.grid.map((row, r) => (
           <View key={`r${r}`} style={styles.row}>
             {row.map((cell, c) => {
@@ -222,8 +230,8 @@ const styles = StyleSheet.create({
   barTrack: { height: 8, borderRadius: 99, overflow: "hidden" },
   barFill: { height: 8, borderRadius: 99 },
   message: { fontSize: 13, lineHeight: 18 },
-  grid: { alignSelf: "center", gap: TILE_GAP, paddingVertical: 8 },
-  row: { flexDirection: "row", gap: TILE_GAP },
+  grid: { alignSelf: "center", gap: TILE_GAP, paddingVertical: 8, overflow: "visible" },
+  row: { flexDirection: "row", flexWrap: "nowrap", gap: TILE_GAP },
   tile: {
     borderRadius: 999,
     borderWidth: 3,

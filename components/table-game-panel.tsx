@@ -5,6 +5,7 @@ import { TableGameRules } from "@/components/table-game-rules";
 import { TableSeatLookPicker } from "@/components/table-seat-look-picker";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
+import { fanSpan, planHandFan, planOpponentFan, splitFanRows } from "@/lib/table-games/card-fan";
 import { SUIT_MARK, SUITS, type PlayingCard, type Suit } from "@/lib/table-games/cards";
 import { backgammonLegalMoves, type BackgammonState } from "@/lib/table-games/backgammon";
 import { checkersLegalMoves, type CheckersState } from "@/lib/table-games/checkers";
@@ -20,7 +21,7 @@ import { spadesLegalCards, type SpadesState } from "@/lib/table-games/spades";
 import { SEAT_NAMES } from "@/lib/table-games/trick";
 import { UR_TABLE_LOOK } from "@/lib/table-games/ur-look";
 
-type Props = { gameId: TableGameId };
+type Props = { gameId: TableGameId; fullPlay?: boolean };
 
 type SeatLookView = {
   kind: "photo" | "free" | "shop" | "computer";
@@ -41,10 +42,10 @@ function suitInk(suit: Suit): string {
   return suit === "hearts" || suit === "diamonds" ? UR_TABLE_LOOK.suitRed : UR_TABLE_LOOK.indigo;
 }
 
-function CardBack({ count, compact }: { count?: number; compact?: boolean }) {
+function CardBack({ count, compact, tiny }: { count?: number; compact?: boolean; tiny?: boolean }) {
   return (
-    <View style={[styles.cardBack, compact ? styles.cardCompact : null]}>
-      <Text pointerEvents="none" style={styles.cardBackMark}>
+    <View style={[styles.cardBack, compact ? styles.cardCompact : null, tiny ? styles.cardTiny : null]}>
+      <Text pointerEvents="none" style={[styles.cardBackMark, tiny ? styles.cardTinyMark : null]}>
         UR
       </Text>
       {typeof count === "number" ? (
@@ -80,40 +81,69 @@ function CardFace({
         },
       ]}
     >
-      <Text pointerEvents="none" style={[styles.cardRank, { color: ink }]}>
+      <Text pointerEvents="none" style={[styles.cardRank, compact ? styles.cardRankCompact : null, { color: ink }]}>
         {card.rank}
       </Text>
-      <Text pointerEvents="none" style={[styles.cardSuit, { color: ink }]}>
+      <Text pointerEvents="none" style={[styles.cardSuit, compact ? styles.cardSuitCompact : null, { color: ink }]}>
         {SUIT_MARK[card.suit]}
       </Text>
     </View>
   );
 }
 
-function CardRow({
+function HandFan({
   cards,
   legalIds,
   selected,
   onPress,
   compact,
-  nowrap,
 }: {
   cards: PlayingCard[];
   legalIds?: Set<string>;
   selected?: Set<string>;
   onPress?: (card: PlayingCard) => void;
   compact?: boolean;
-  nowrap?: boolean;
 }) {
+  const { width } = useWindowDimensions();
+  const cardWidth = compact ? 34 : 48;
+  const cardHeight = compact ? 50 : 68;
+  const available = Math.min(520, Math.max(220, width - 28));
+  const plan = planHandFan({
+    count: cards.length,
+    cardWidth,
+    available,
+    minPeek: compact ? 16 : 20,
+  });
+  const rows = splitFanRows(cards, plan.perRow || cards.length || 1);
+
   return (
-    <View style={[styles.cardRow, nowrap ? styles.cardRowNowrap : null]}>
-      {cards.map((card) => {
-        const legal = !legalIds || legalIds.has(card.id);
-        const picked = selected?.has(card.id);
+    <View style={styles.handFan}>
+      {rows.map((row, rowIndex) => {
+        const span = fanSpan(row.length, cardWidth, plan.peek);
         return (
-          <AppPressable key={card.id} disabled={!onPress || !legal} onPress={() => onPress?.(card)}>
-            <CardFace card={card} picked={picked} dim={!legal} compact={compact} />
-          </AppPressable>
+          <View key={`fan-row-${rowIndex}`} style={{ width: span, height: cardHeight + 8 }}>
+            {row.map((card, index) => {
+              const legal = !legalIds || legalIds.has(card.id);
+              const picked = selected?.has(card.id);
+              return (
+                <View
+                  key={card.id}
+                  style={[
+                    styles.handFanCard,
+                    {
+                      left: index * plan.peek,
+                      zIndex: picked ? 30 : index + 1,
+                      top: picked ? 0 : 6,
+                    },
+                  ]}
+                >
+                  <AppPressable disabled={!onPress || !legal} onPress={() => onPress?.(card)}>
+                    <CardFace card={card} picked={picked} dim={!legal} compact={compact} />
+                  </AppPressable>
+                </View>
+              );
+            })}
+          </View>
         );
       })}
     </View>
@@ -193,14 +223,45 @@ function seatLabel(seats: SeatInfo[], seat: number, mySeat: number): string {
   return seat === mySeat ? "You" : SEAT_NAMES[seat] ?? "Player";
 }
 
-function OpponentCards({ count, compact, stacked }: { count: number; compact?: boolean; stacked?: boolean }) {
+function OpponentCards({
+  count,
+  compact,
+  axis,
+}: {
+  count: number;
+  compact?: boolean;
+  axis: "across" | "side";
+}) {
   if (count <= 0) return null;
-  const shown = Math.min(stacked ? 3 : 5, count);
+  const tiny = Boolean(compact);
+  const cardWidth = tiny ? 26 : 34;
+  const cardHeight = tiny ? 38 : 50;
+  const available = axis === "side" ? (compact ? 168 : 210) : compact ? 168 : 220;
+  const plan = planOpponentFan({
+    count,
+    cardSize: axis === "side" ? cardHeight : cardWidth,
+    available,
+    minPeek: axis === "side" ? 11 : 14,
+  });
+  const span = fanSpan(plan.shown, axis === "side" ? cardHeight : cardWidth, plan.peek);
+
+  if (axis === "side") {
+    return (
+      <View style={[styles.sideCardFan, { height: span, width: cardWidth }]}>
+        {Array.from({ length: plan.shown }).map((_, index) => (
+          <View key={index} style={[styles.sideFanCard, { top: index * plan.peek, zIndex: index + 1 }]}>
+            <CardBack compact tiny={tiny} count={index === 0 ? count : undefined} />
+          </View>
+        ))}
+      </View>
+    );
+  }
+
   return (
-    <View style={stacked ? styles.sideCardFan : styles.backFan}>
-      {Array.from({ length: shown }).map((_, index) => (
-        <View key={index} style={stacked && index > 0 ? styles.sideCardOverlap : null}>
-          <CardBack compact={compact} count={index === 0 ? count : undefined} />
+    <View style={[styles.backFan, { width: span, height: cardHeight }]}>
+      {Array.from({ length: plan.shown }).map((_, index) => (
+        <View key={index} style={[styles.acrossFanCard, { left: index * plan.peek, zIndex: index + 1 }]}>
+          <CardBack compact tiny={tiny} count={index === 0 ? count : undefined} />
         </View>
       ))}
     </View>
@@ -225,8 +286,8 @@ function FourSeatTable({
   nearActions?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
-  const tableSize = Math.min(440, Math.max(248, width - 48));
-  const compact = tableSize < 380;
+  const tableSize = Math.min(560, Math.max(272, width - 16));
+  const compact = tableSize < 400;
   const around = seatsAroundTable(mySeat, 4);
 
   const portraitFor = (seat: number) => {
@@ -240,38 +301,33 @@ function FourSeatTable({
     );
   };
 
-  const opponentFront = (seat: number, stacked?: boolean) => (
+  const opponentFront = (seat: number, axis: "across" | "side") => (
     <>
       {sittingOut === seat ? <Text style={styles.tableCopy}>Out</Text> : null}
-      {sittingOut !== seat ? <OpponentCards count={counts[seat] ?? 0} compact={compact} stacked={stacked} /> : null}
+      {sittingOut !== seat ? <OpponentCards count={counts[seat] ?? 0} compact={compact} axis={axis} /> : null}
     </>
   );
 
   return (
     <View style={styles.squareStage}>
-      <View style={[styles.squareTable, { width: tableSize, height: tableSize }]}>
+      <View style={[styles.squareTable, { width: tableSize, minHeight: tableSize }]}>
         <View style={styles.seatTop}>
           {portraitFor(around.across)}
-          {opponentFront(around.across)}
+          {opponentFront(around.across, "across")}
         </View>
-        <View style={styles.seatLeft}>
-          {portraitFor(around.left)}
-          {opponentFront(around.left, true)}
+        <View style={styles.midRow}>
+          <View style={styles.seatLeft}>
+            {portraitFor(around.left)}
+            {opponentFront(around.left, "side")}
+          </View>
+          <View style={[styles.squareCenter, compact ? styles.squareCenterCompact : null]}>{center}</View>
+          <View style={styles.seatRight}>
+            {opponentFront(around.right, "side")}
+            {portraitFor(around.right)}
+          </View>
         </View>
-        <View style={styles.seatRight}>
-          {opponentFront(around.right, true)}
-          {portraitFor(around.right)}
-        </View>
-        <View style={[styles.squareCenter, compact ? styles.squareCenterCompact : null]}>{center}</View>
         <View style={styles.seatBottom}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ maxWidth: tableSize - 24 }}
-            contentContainerStyle={styles.nearCards}
-          >
-            {nearCards}
-          </ScrollView>
+          <View style={styles.nearCards}>{nearCards}</View>
           {portraitFor(around.near)}
         </View>
       </View>
@@ -299,13 +355,13 @@ function TwoSeatTable({
         name={seatLabel(seats, far, mySeat)}
         computer={farInfo?.kind === "computer"}
       />
-      <View style={styles.tableCenter}>{board}</View>
+      <View style={styles.boardSlot}>{board}</View>
       <SeatPortrait look={nearInfo?.look} name="You" computer={nearInfo?.kind === "computer"} />
     </View>
   );
 }
 
-export function TableGamePanel({ gameId }: Props) {
+export function TableGamePanel({ gameId, fullPlay = false }: Props) {
   const colors = useColors();
   const utils = trpc.useUtils();
   const query = trpc.games.loadTableGame.useQuery(
@@ -328,15 +384,17 @@ export function TableGamePanel({ gameId }: Props) {
   const declineInvite = trpc.games.declineTableInvite.useMutation({
     onSuccess: () => void query.refetch(),
   });
-  const [viewTab, setViewTab] = useState<"rules" | "play">("rules");
+  const [viewTab, setViewTab] = useState<"rules" | "play">(fullPlay ? "play" : "rules");
   const [passPick, setPassPick] = useState<string[]>([]);
   const [chessFrom, setChessFrom] = useState<number | null>(null);
   const [checkersPath, setCheckersPath] = useState<number[]>([]);
   const [bgFrom, setBgFrom] = useState<number | null>(null);
+  const [showInvite, setShowInvite] = useState(!fullPlay);
 
   useEffect(() => {
     if (query.data?.viewTab) setViewTab(query.data.viewTab);
-  }, [query.data?.viewTab, gameId]);
+    else if (fullPlay) setViewTab("play");
+  }, [query.data?.viewTab, gameId, fullPlay]);
 
   const state = query.data?.state as TableGameState | undefined;
   const mySeat = query.data?.mySeat ?? 0;
@@ -372,12 +430,16 @@ export function TableGamePanel({ gameId }: Props) {
   }
 
   return (
-    <View style={{ gap: 10, marginHorizontal: 16 }}>
+    <View style={{ gap: 10, marginHorizontal: fullPlay ? 8 : 16, flex: fullPlay ? 1 : undefined }}>
       <View style={styles.tabRow}>
         <ActionBtn label="Rules" onPress={() => setView("rules")} />
         <ActionBtn label="Play" onPress={() => setView("play")} />
         <ActionBtn label="New game" onPress={() => act({ kind: "new" })} />
+        {fullPlay ? (
+          <ActionBtn label={showInvite ? "Hide invite" : "Invite a friend"} onPress={() => setShowInvite((open) => !open)} />
+        ) : null}
       </View>
+      {showInvite ? (
       <View style={[styles.board, { backgroundColor: colors.surface, borderColor: colors.gold }]}>
         <Text style={[styles.title, { color: colors.primary }]}>Invite a friend</Text>
         <Text style={{ color: colors.muted }}>
@@ -409,6 +471,7 @@ export function TableGamePanel({ gameId }: Props) {
           </Text>
         ) : null}
       </View>
+      ) : null}
       {viewTab === "rules" ? <TableGameRules rules={rules} /> : null}
       {viewTab === "play" ? (
         <View style={[styles.board, { backgroundColor: UR_TABLE_LOOK.indigoDeep, borderColor: colors.gold }]}>
@@ -536,9 +599,8 @@ function HeartsPlay({
         center={<TrickLine trick={state.trick} mySeat={mySeat} />}
         nearCards={
           state.phase === "passing" && !alreadyPassed ? (
-            <CardRow
+            <HandFan
               compact={compact}
-              nowrap
               cards={state.hands[seat] ?? []}
               selected={new Set(passPick)}
               onPress={(card) => {
@@ -548,9 +610,8 @@ function HeartsPlay({
               }}
             />
           ) : (
-            <CardRow
+            <HandFan
               compact={compact}
-              nowrap
               cards={state.hands[seat] ?? []}
               legalIds={state.phase === "playing" && state.turn === seat ? legal : new Set()}
               onPress={(card) => act({ kind: "play", cardId: card.id })}
@@ -600,9 +661,8 @@ function SpadesPlay({
         counts={state.hands.map((hand) => hand.length)}
         center={<TrickLine trick={state.trick} mySeat={mySeat} />}
         nearCards={
-          <CardRow
+          <HandFan
             compact={width < 420}
-            nowrap
             cards={state.hands[seat] ?? []}
             legalIds={state.phase === "playing" && state.turn === seat ? legal : new Set()}
             onPress={(card) => act({ kind: "play", cardId: card.id })}
@@ -655,19 +715,14 @@ function EuchrePlay({
             </Text>
             <CardFace card={state.upcard} />
             {state.kitty.length > 1 ? (
-              <View style={styles.backFan}>
-                {state.kitty.slice(1).map((card) => (
-                  <CardBack key={card.id} compact />
-                ))}
-              </View>
+              <OpponentCards count={state.kitty.length - 1} compact axis="across" />
             ) : null}
             <TrickLine trick={state.trick} mySeat={mySeat} />
           </View>
         }
         nearCards={
-          <CardRow
+          <HandFan
             compact={width < 420}
-            nowrap
             cards={state.hands[seat] ?? []}
             legalIds={canDiscard || canLeadOrFollow ? (canDiscard ? undefined : legal) : new Set()}
             onPress={(card) => {
@@ -731,9 +786,8 @@ function PinochlePlay({
         counts={state.hands.map((hand) => hand.length)}
         center={<TrickLine trick={state.trick} mySeat={mySeat} />}
         nearCards={
-          <CardRow
+          <HandFan
             compact={width < 420}
-            nowrap
             cards={state.hands[seat] ?? []}
             legalIds={state.turn === seat && state.phase === "playing" ? legal : new Set()}
             onPress={(card) => act({ kind: "play", cardId: card.id })}
@@ -768,20 +822,30 @@ function PinochlePlay({
 function TrickLine({ trick, mySeat }: { trick: Array<{ seat: 0 | 1 | 2 | 3; card: PlayingCard }>; mySeat: number }) {
   if (!trick.length) return <Text style={styles.tableCopy}>No card in the middle yet.</Text>;
   const around = seatsAroundTable(mySeat, 4);
-  const labelFor = (seat: number) => {
-    if (seat === around.near) return "You";
-    if (seat === around.right) return "Right";
-    if (seat === around.across) return "Across";
-    return "Left";
+  const cardFor = (seat: number) => trick.find((play) => play.seat === seat)?.card;
+  const slot = (seat: number, label: string) => {
+    const card = cardFor(seat);
+    return (
+      <View style={styles.trickSeat}>
+        {card ? (
+          <>
+            <Text style={styles.seatName}>{label}</Text>
+            <CardFace card={card} compact />
+          </>
+        ) : (
+          <View style={styles.trickEmpty} />
+        )}
+      </View>
+    );
   };
   return (
-    <View style={styles.trickRow}>
-      {trick.map((play) => (
-        <View key={`${play.seat}-${play.card.id}`} style={styles.trickSeat}>
-          <Text style={styles.seatName}>{labelFor(play.seat)}</Text>
-          <CardFace card={play.card} compact />
-        </View>
-      ))}
+    <View style={styles.trickCross}>
+      {slot(around.across, "Across")}
+      <View style={styles.trickMid}>
+        {slot(around.left, "Left")}
+        {slot(around.right, "Right")}
+      </View>
+      {slot(around.near, "You")}
     </View>
   );
 }
@@ -798,7 +862,7 @@ function ChessPlay({
   onSquare: (index: number) => void;
 }) {
   const { width } = useWindowDimensions();
-  const size = Math.min(320, Math.max(240, width - 72));
+  const size = Math.min(336, Math.max(224, width - 64));
   const square = Math.floor(size / 8);
   return (
     <View style={styles.boardFrame}>
@@ -853,7 +917,7 @@ function CheckersPlay({
   const legal = checkersLegalMoves(state);
   const starts = new Set(legal.map((move) => move.path[0]));
   const { width } = useWindowDimensions();
-  const size = Math.min(320, Math.max(240, width - 72));
+  const size = Math.min(336, Math.max(224, width - 64));
   const square = Math.floor(size / 8);
   return (
     <View style={styles.boardFrame}>
@@ -921,8 +985,10 @@ function BackgammonPlay({
 }) {
   const legal = backgammonLegalMoves(state);
   const mySide = mySeat === 1 ? "b" : "w";
+  const { width } = useWindowDimensions();
+  const pointWidth = width < 400 ? 36 : 48;
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 8, width: "100%" }}>
       <Text style={styles.tableCopy}>
         Dice {state.dice.join(", ") || "—"} · Bar you {state.bar.w} / other {state.bar.b} · Off you {state.off.w} / other{" "}
         {state.off.b}
@@ -940,6 +1006,7 @@ function BackgammonPlay({
               style={[
                 styles.point,
                 {
+                  width: pointWidth,
                   borderColor: from === index ? UR_TABLE_LOOK.gold : UR_TABLE_LOOK.indigo,
                   backgroundColor: goldPoint ? UR_TABLE_LOOK.goldSoft : UR_TABLE_LOOK.indigo,
                 },
@@ -996,8 +1063,6 @@ const styles = StyleSheet.create({
   board: { borderRadius: 16, borderWidth: 2, padding: 14, gap: 8 },
   title: { fontSize: 18, fontWeight: "800" },
   tableCopy: { color: UR_TABLE_LOOK.cream, fontSize: 13, lineHeight: 19 },
-  cardRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: "center" },
-  cardRowNowrap: { flexWrap: "nowrap" },
   cardFace: {
     width: 48,
     height: 68,
@@ -1006,9 +1071,12 @@ const styles = StyleSheet.create({
     padding: 4,
     justifyContent: "space-between",
   },
-  cardCompact: { width: 36, height: 52 },
+  cardCompact: { width: 34, height: 50, padding: 3 },
+  cardTiny: { width: 26, height: 38, padding: 2 },
   cardRank: { fontWeight: "800", fontSize: 14 },
+  cardRankCompact: { fontSize: 12 },
   cardSuit: { fontWeight: "800", fontSize: 18, alignSelf: "flex-end" },
+  cardSuitCompact: { fontSize: 14 },
   cardBack: {
     width: 48,
     height: 68,
@@ -1020,6 +1088,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 2,
   },
+  cardTinyMark: { fontSize: 11 },
   cardBackMark: { color: UR_TABLE_LOOK.gold, fontWeight: "800", fontSize: 16 },
   cardBackCount: { color: UR_TABLE_LOOK.goldSoft, fontSize: 11, fontWeight: "700" },
   squareStage: { alignItems: "center", gap: 8, width: "100%" },
@@ -1029,53 +1098,43 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: UR_TABLE_LOOK.gold,
     backgroundColor: UR_TABLE_LOOK.indigo,
-    position: "relative",
-    overflow: "hidden",
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    gap: 8,
+    overflow: "visible",
   },
   seatTop: {
-    position: "absolute",
-    top: 8,
-    left: 56,
-    right: 56,
     alignItems: "center",
-    gap: 4,
+    gap: 6,
+    zIndex: 2,
+  },
+  midRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
     zIndex: 2,
   },
   seatBottom: {
-    position: "absolute",
-    bottom: 8,
-    left: 8,
-    right: 8,
     alignItems: "center",
-    gap: 4,
+    gap: 6,
     zIndex: 2,
   },
   seatLeft: {
-    position: "absolute",
-    left: 6,
-    top: 72,
-    bottom: 88,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     zIndex: 2,
   },
   seatRight: {
-    position: "absolute",
-    right: 6,
-    top: 72,
-    bottom: 88,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     zIndex: 2,
   },
   squareCenter: {
-    position: "absolute",
-    top: "32%",
-    left: "28%",
-    right: "28%",
-    bottom: "34%",
+    flex: 1,
+    minHeight: 120,
     borderRadius: 18,
     borderWidth: 2,
     borderColor: UR_TABLE_LOOK.goldSoft,
@@ -1086,12 +1145,10 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   squareCenterCompact: {
-    top: "34%",
-    left: "30%",
-    right: "30%",
-    bottom: "36%",
+    minHeight: 108,
+    padding: 4,
   },
-  nearCards: { alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4 },
+  nearCards: { alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4, width: "100%" },
   nearActions: { alignItems: "center", gap: 6, width: "100%" },
   boardTable: {
     borderRadius: 28,
@@ -1099,7 +1156,7 @@ const styles = StyleSheet.create({
     borderColor: UR_TABLE_LOOK.gold,
     backgroundColor: UR_TABLE_LOOK.indigo,
     padding: 12,
-    gap: 10,
+    gap: 12,
     alignItems: "center",
   },
   tableCenter: {
@@ -1112,10 +1169,27 @@ const styles = StyleSheet.create({
     padding: 8,
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 1,
   },
-  backFan: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 2, maxWidth: 160 },
-  sideCardFan: { flexDirection: "column", alignItems: "center", maxHeight: 120 },
-  sideCardOverlap: { marginTop: -34 },
+  boardSlot: {
+    width: "100%",
+    minHeight: 88,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: UR_TABLE_LOOK.goldSoft,
+    backgroundColor: UR_TABLE_LOOK.indigoDeep,
+    padding: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
+    overflow: "visible",
+  },
+  handFan: { alignItems: "center", gap: 8 },
+  handFanCard: { position: "absolute" },
+  backFan: { position: "relative" },
+  acrossFanCard: { position: "absolute", top: 0 },
+  sideCardFan: { position: "relative" },
+  sideFanCard: { position: "absolute", left: 0 },
   portrait: { alignItems: "center", gap: 2 },
   portraitBubble: {
     width: 40,
@@ -1152,7 +1226,10 @@ const styles = StyleSheet.create({
   computerBase: { width: 12, height: 2, borderRadius: 1, backgroundColor: UR_TABLE_LOOK.gold },
   seatName: { color: UR_TABLE_LOOK.gold, fontSize: 11, fontWeight: "800", maxWidth: 72, textAlign: "center" },
   trickRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
-  trickSeat: { alignItems: "center", gap: 4 },
+  trickCross: { alignItems: "center", gap: 4 },
+  trickMid: { flexDirection: "row", alignItems: "center", gap: 10 },
+  trickSeat: { alignItems: "center", gap: 2, minWidth: 36 },
+  trickEmpty: { width: 34, height: 50 },
   boardFrame: {
     alignSelf: "center",
     borderWidth: 3,
@@ -1180,7 +1257,7 @@ const styles = StyleSheet.create({
     borderColor: UR_TABLE_LOOK.gold,
     backgroundColor: UR_TABLE_LOOK.indigoDeep,
   },
-  point: { width: 52, minHeight: 72, borderWidth: 1, borderRadius: 8, padding: 4, alignItems: "center" },
+  point: { width: 48, minHeight: 68, borderWidth: 1, borderRadius: 8, padding: 4, alignItems: "center" },
   checkerStack: { alignItems: "center", gap: 2, marginTop: 4 },
   pip: { width: 16, height: 16, borderRadius: 8, borderWidth: 1 },
 });

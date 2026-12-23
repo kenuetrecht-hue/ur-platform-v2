@@ -112,7 +112,7 @@ export const PLATFORM_SECTION_CATALOG: PlatformSectionMeta[] = [
     id: "games",
     label: "UR Games",
     description: "UR-themed match games, weekly owner publish, phone download packs",
-    routes: ["/games"],
+    routes: ["/games", "/games/play"],
   },
 ];
 

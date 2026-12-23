@@ -59,7 +59,13 @@ describe("table games access", () => {
   it("puts each new game on its own games-page tab with rules", () => {
     const page = readFileSync("app/games.tsx", "utf8");
     expect(page).toContain("GAMES_PAGE_TABS");
-    expect(page).toContain("TableGamePanel");
+    expect(page).toContain("gamesPlayPath");
+    expect(page).not.toContain("TableGamePanel");
+    const play = readFileSync("app/games/play/[game].tsx", "utf8");
+    expect(play).toContain("TableGamePanel");
+    expect(play).toContain("Match3Board");
+    expect(play).toContain("Back to games");
+    expect(play).toContain("fullPlay");
     const panel = readFileSync("components/table-game-panel.tsx", "utf8");
     expect(panel).toContain("TableGameRules");
     const ids = readFileSync("lib/table-games/ids.ts", "utf8");
@@ -78,6 +84,8 @@ describe("table games access", () => {
     expect(panel).toContain("FourSeatTable");
     expect(panel).toContain("TwoSeatTable");
     expect(panel).toContain("squareTable");
+    expect(panel).toContain("HandFan");
+    expect(panel).toContain("boardSlot");
     expect(panel).toContain("ComputerAvatar");
     expect(panel).toContain("seatTop");
     expect(panel).toContain("seatRight");

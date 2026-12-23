@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { ScrollView, View, Text, TextInput, StyleSheet, ActivityIndicator } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, type Href } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { TabScreenHeader } from "@/components/tab-screen-header";
 import { PlatformSectionGate } from "@/components/platform-section-gate";
 import { AppPressable } from "@/components/app-pressable";
-import { Match3Board } from "@/components/match3-board";
 import { BillingStatePicker } from "@/components/billing-state-picker";
 import { NoRefundPurchaseAck } from "@/components/no-refund-purchase-ack";
 import { useColors } from "@/hooks/use-colors";
@@ -31,8 +30,8 @@ import { useBillingState } from "@/hooks/use-billing-state";
 import type { UsStateCode } from "@/lib/us-state-taxes";
 import { useEffect } from "react";
 import { SiteConnectPanel } from "@/components/site-connect-panel";
-import { TableGamePanel } from "@/components/table-game-panel";
-import { GAMES_PAGE_TABS, TABLE_GAME_TITLES, type GamesPageTab } from "@/lib/table-games/ids";
+import { GAMES_PAGE_TABS, TABLE_GAME_TITLES } from "@/lib/table-games/ids";
+import { gamesPlayPath } from "@/lib/table-games/play-path";
 
 export default function GamesScreen() {
   const colors = useColors();
@@ -40,39 +39,30 @@ export default function GamesScreen() {
   const { isPlatformOwner } = usePlatformOwner();
   const catalog = trpc.games.catalog.useQuery();
   const utils = trpc.useUtils();
-  const [playing, setPlaying] = useState<PlayableGameSpec | null>(PULSE_ORBS_SPEC);
   const [idea, setIdea] = useState("");
   const [siteBrief, setSiteBrief] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [acceptedNoRefund, setAcceptedNoRefund] = useState(false);
   const [downloaded, setDownloaded] = useState<PlayableGameSpec[]>([]);
   const { stateCode: billingState, setStateCode: setBillingState } = useBillingState();
-  const [pageTab, setPageTab] = useState<GamesPageTab>("glow");
-
   useEffect(() => {
     void listDownloadedGamePacks().then((packs) => setDownloaded(packs.map((p) => p.spec)));
   }, []);
 
   const access = catalog.data?.access;
   const canPlay = Boolean(access?.canPlay);
-  const extraMoves = access?.extraMoves ?? 0;
-  const tableSession = trpc.games.tableSession.useQuery(undefined, { enabled: canPlay });
   const saveTableTab = trpc.games.saveTableTab.useMutation();
 
-  useEffect(() => {
-    if (tableSession.data?.selectedTab) setPageTab(tableSession.data.selectedTab);
-  }, [tableSession.data?.selectedTab]);
-
-  const playQuery = trpc.games.play.useQuery(
-    { gameId: playing?.id ?? PULSE_ORBS_SPEC.id },
-    { enabled: Boolean(playing) && canPlay },
-  );
+  const openPlay = (path: string, tab: (typeof GAMES_PAGE_TABS)[number]) => {
+    saveTableTab.mutate({ selectedTab: tab });
+    router.push(path as Href);
+  };
 
   const buildPrivate = trpc.games.buildPrivate.useMutation({
     onSuccess: (spec) => {
-      setPlaying(spec);
       setNotice("Your private game is ready. It is not on the public list.");
       void utils.games.catalog.invalidate();
+      openPlay(gamesPlayPath("glow", spec.id), "glow");
     },
   });
   const mySites = trpc.games.myWebsiteRequests.useQuery();
@@ -99,10 +89,6 @@ export default function GamesScreen() {
       void utils.games.catalog.invalidate();
     },
   });
-  const useMoves = trpc.games.useExtraMoves.useMutation({
-    onSuccess: () => void utils.games.catalog.invalidate(),
-  });
-
   const games = catalog.data?.games ?? [PULSE_ORBS_SPEC];
   const drafts = catalog.data?.drafts ?? [];
   const stateCode = (billingState ?? "IN") as UsStateCode;
@@ -141,25 +127,24 @@ export default function GamesScreen() {
 
             {canPlay ? (
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Text style={[styles.h, { color: colors.foreground }]}>Game tabs</Text>
+                <Text style={[styles.h, { color: colors.foreground }]}>Choose a game</Text>
+                <Text style={[styles.body, { color: colors.muted }]}>
+                  Each game opens on its own play screen, with room for the table, cards, board, and avatars.
+                </Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {GAMES_PAGE_TABS.map((tab) => {
                     const label = tab === "glow" ? "UR Glow" : TABLE_GAME_TITLES[tab];
-                    const on = pageTab === tab;
                     return (
                       <AppPressable
                         key={tab}
-                        onPress={() => {
-                          setPageTab(tab);
-                          saveTableTab.mutate({ selectedTab: tab });
-                        }}
+                        onPress={() => openPlay(gamesPlayPath(tab), tab)}
                         style={[
                           styles.btn,
-                          { backgroundColor: on ? colors.primary : colors.surface, borderWidth: 1, borderColor: colors.gold },
+                          { backgroundColor: colors.primary, borderWidth: 1, borderColor: colors.gold },
                         ]}
                       >
-                        <Text pointerEvents="none" style={[styles.btnText, { color: on ? "#fff" : colors.foreground }]}>
-                          {label}
+                        <Text pointerEvents="none" style={styles.btnText}>
+                          Play {label}
                         </Text>
                       </AppPressable>
                     );
@@ -168,16 +153,12 @@ export default function GamesScreen() {
               </View>
             ) : null}
 
-            {canPlay && pageTab !== "glow" ? <TableGamePanel gameId={pageTab} /> : null}
-
-            {pageTab === "glow" ? (
-            <>
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text style={[styles.h, { color: colors.foreground }]}>Public games</Text>
               {games.map((game) => (
                 <AppPressable
                   key={game.id}
-                  onPress={() => setPlaying(game)}
+                  onPress={() => canPlay && openPlay(gamesPlayPath("glow", game.id), "glow")}
                   style={[styles.gameRow, { borderColor: colors.border }]}
                 >
                   <Text pointerEvents="none" style={{ color: colors.foreground, fontWeight: "800" }}>
@@ -190,24 +171,12 @@ export default function GamesScreen() {
               ))}
             </View>
 
-            {canPlay && playing ? (
-              <Match3Board
-                spec={playQuery.data?.spec ?? playing}
-                extraMovesReady={extraMoves}
-                onNeedExtraMoves={() => setNotice(GAMES_INGAME_BUY_COPY)}
-                onUseExtraMoves={async () => {
-                  const result = await useMoves.mutateAsync();
-                  return result.added;
-                }}
-              />
-            ) : null}
-
-            {canPlay && playing ? (
+            {canPlay ? (
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Text style={[styles.body, { color: colors.muted }]}>{GAMES_DOWNLOAD_COPY}</Text>
                 <AppPressable
                   onPress={async () => {
-                    const result = await downloadGamePackToPhone(playing);
+                    const result = await downloadGamePackToPhone(games[0] ?? PULSE_ORBS_SPEC);
                     setNotice(result.detail);
                     const packs = await listDownloadedGamePacks();
                     setDownloaded(packs.map((p) => p.spec));
@@ -225,7 +194,10 @@ export default function GamesScreen() {
               <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Text style={[styles.h, { color: colors.foreground }]}>On this phone</Text>
                 {downloaded.map((game) => (
-                  <AppPressable key={`dl-${game.id}`} onPress={() => setPlaying(game)}>
+                  <AppPressable
+                    key={`dl-${game.id}`}
+                    onPress={() => canPlay && openPlay(gamesPlayPath("glow", game.id), "glow")}
+                  >
                     <Text pointerEvents="none" style={{ color: colors.foreground, fontWeight: "700" }}>
                       {game.title}
                     </Text>
@@ -255,7 +227,7 @@ export default function GamesScreen() {
                   </Text>
                 </AppPressable>
                 {drafts.map((game) => (
-                  <AppPressable key={game.id} onPress={() => setPlaying(game)}>
+                  <AppPressable key={game.id} onPress={() => openPlay(gamesPlayPath("glow", game.id), "glow")}>
                     <Text pointerEvents="none" style={{ color: colors.foreground }}>
                       {game.title} (private)
                     </Text>
@@ -289,8 +261,6 @@ export default function GamesScreen() {
                   </Text>
                 </AppPressable>
               </View>
-            ) : null}
-            </>
             ) : null}
 
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

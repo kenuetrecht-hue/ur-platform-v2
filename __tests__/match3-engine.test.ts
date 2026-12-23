@@ -6,6 +6,7 @@ import {
   tapMatch3Tile,
   type Match3Cell,
 } from "../lib/match3-engine";
+import { match3GridWidth, match3TileSize } from "../lib/match3-layout";
 
 function cell(id: number, color: number): Match3Cell {
   return { id, color, special: "none" };
@@ -107,5 +108,16 @@ describe("UR Glow tap board", () => {
     expect(board).toContain("selected: null");
     expect(board).toContain("#FFD700");
     expect(board).not.toMatch(/<Pressable/);
+    expect(board).toContain("match3TileSize");
+    expect(board).toContain("match3GridWidth");
+  });
+
+  it("keeps phone tiles in a spaced grid that fits the screen", () => {
+    for (const width of [280, 320, 375, 414]) {
+      const tile = match3TileSize(width, 7);
+      const grid = match3GridWidth(tile, 7);
+      expect(tile).toBeGreaterThanOrEqual(18);
+      expect(grid).toBeLessThanOrEqual(Math.min(Math.max(width - 36, 168), 420) + 1);
+    }
   });
 });
