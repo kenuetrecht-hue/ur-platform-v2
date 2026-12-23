@@ -1,4 +1,5 @@
 import { makePinochleDeck, shuffle, sortHand, SUITS, type PlayingCard, type Suit } from "./cards";
+import type { CardOpening } from "./opening";
 import { findCard, nextSeat, removeCard, teamOf, type Seat, type TrickPlay } from "./trick";
 
 export type PinochlePhase = "bidding" | "trump" | "playing" | "handOver" | "gameOver";
@@ -22,6 +23,7 @@ export type PinochleState = {
   scores: [number, number];
   lastTrick: TrickPlay[];
   message: string;
+  opening?: CardOpening;
 };
 
 const RANK_ORDER = ["9", "J", "Q", "K", "10", "A"];
@@ -35,7 +37,11 @@ function dealHands(): PlayingCard[][] {
   return [0, 1, 2, 3].map((seat) => sortHand(deck.slice(seat * 12, seat * 12 + 12)));
 }
 
-export function createPinochleGame(scores: [number, number] = [0, 0], dealer: Seat = 3): PinochleState {
+export function createPinochleGame(
+  scores: [number, number] = [0, 0],
+  dealer: Seat = 3,
+  opening?: CardOpening,
+): PinochleState {
   const first = nextSeat(dealer);
   return {
     gameId: "pinochle",
@@ -55,7 +61,8 @@ export function createPinochleGame(scores: [number, number] = [0, 0], dealer: Se
     tricksPlayed: 0,
     scores,
     lastTrick: [],
-    message: "Bid 250 or more, or pass.",
+    opening,
+    message: "The next player after the dealer bids first. Bid 250 or more, or pass.",
   };
 }
 
@@ -170,7 +177,7 @@ export function applyPinochleAction(
 ): PinochleState {
   if (action.kind === "nextHand") {
     if (state.phase !== "handOver") return { ...state, message: "The hand is still going." };
-    return startPinochleComputer(createPinochleGame(state.scores, nextSeat(state.dealer)), humanSeats);
+    return startPinochleComputer(createPinochleGame(state.scores, nextSeat(state.dealer), state.opening), humanSeats);
   }
   if (state.turn !== seat) return { ...state, message: "Wait for your turn." };
   if (action.kind === "bid" && state.phase === "bidding") {

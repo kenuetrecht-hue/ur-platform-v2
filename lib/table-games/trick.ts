@@ -8,6 +8,10 @@ export function nextSeat(seat: Seat): Seat {
   return ((seat + 1) % 4) as Seat;
 }
 
+export function prevSeat(seat: Seat): Seat {
+  return ((seat + 3) % 4) as Seat;
+}
+
 export function partnerSeat(seat: Seat): Seat {
   return ((seat + 2) % 4) as Seat;
 }

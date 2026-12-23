@@ -1,3 +1,5 @@
+import type { DiceOpening } from "./opening";
+
 export type BackgammonSide = "w" | "b";
 
 export type BackgammonMove = {
@@ -18,6 +20,7 @@ export type BackgammonState = {
   winner: BackgammonSide | null;
   message: string;
   score: { you: number; computer: number };
+  opening?: DiceOpening;
 };
 
 function startPoints(): number[] {
@@ -33,19 +36,20 @@ function startPoints(): number[] {
   return points;
 }
 
-export function createBackgammonGame(): BackgammonState {
+export function createBackgammonGame(human: BackgammonSide = "w", opening?: DiceOpening): BackgammonState {
   return {
     gameId: "backgammon",
     points: startPoints(),
     bar: { w: 0, b: 0 },
     off: { w: 0, b: 0 },
     turn: "w",
-    human: "w",
+    human,
     dice: [],
     rolled: false,
     status: "playing",
     winner: null,
-    message: "Roll the dice to start your turn.",
+    opening,
+    message: human === "w" ? "Roll the dice to start your turn." : "The other player goes first.",
     score: { you: 0, computer: 0 },
   };
 }

@@ -1,4 +1,5 @@
 import { makeDeck52, shuffle, sortHand, type PlayingCard } from "./cards";
+import type { CardOpening } from "./opening";
 import { findCard, nextSeat, removeCard, type Seat, type TrickPlay } from "./trick";
 
 export type HeartsPhase = "passing" | "playing" | "handOver" | "gameOver";
@@ -19,6 +20,8 @@ export type HeartsState = {
   scores: number[];
   lastTrick: TrickPlay[];
   message: string;
+  dealer: Seat;
+  opening?: CardOpening;
 };
 
 const PASS_CYCLE: Array<0 | 1 | 2 | 3> = [1, 3, 2, 0];
@@ -42,7 +45,12 @@ function twoClubsSeat(hands: PlayingCard[][]): Seat {
   return hands.findIndex((hand) => hand.some((card) => card.id === "2c")) as Seat;
 }
 
-export function createHeartsGame(scores = [0, 0, 0, 0], passIndex = 0): HeartsState {
+export function createHeartsGame(
+  scores = [0, 0, 0, 0],
+  passIndex = 0,
+  dealer: Seat = 3,
+  opening?: CardOpening,
+): HeartsState {
   const hands = dealHands();
   const passDir = PASS_CYCLE[passIndex % 4]!;
   const starter = twoClubsSeat(hands);
@@ -61,7 +69,12 @@ export function createHeartsGame(scores = [0, 0, 0, 0], passIndex = 0): HeartsSt
     taken: [0, 0, 0, 0],
     scores: [...scores],
     lastTrick: [],
-    message: passDir === 0 ? "No pass this hand. Play the 2 of clubs." : "Pass 3 cards.",
+    dealer,
+    opening,
+    message:
+      passDir === 0
+        ? "No pass this hand. The player with the 2 of clubs leads."
+        : "Pass 3 cards first. Then the player with the 2 of clubs leads.",
   };
 }
 
@@ -207,7 +220,10 @@ export function applyHeartsAction(
   if (action.kind === "nextHand") {
     if (state.phase !== "handOver") return { ...state, message: "The hand is still going." };
     const nextIndex = PASS_CYCLE.indexOf(state.passDir) + 1;
-    return fillHeartsComputerPasses(createHeartsGame(state.scores, nextIndex), humanSeats);
+    return fillHeartsComputerPasses(
+      createHeartsGame(state.scores, nextIndex, nextSeat(state.dealer ?? 3), state.opening),
+      humanSeats,
+    );
   }
   if (action.kind === "pass") {
     if (state.phase !== "passing") return { ...state, message: "Passing is closed." };

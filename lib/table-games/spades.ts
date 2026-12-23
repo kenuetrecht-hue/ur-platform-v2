@@ -1,4 +1,5 @@
 import { makeDeck52, shuffle, sortHand, type PlayingCard } from "./cards";
+import type { CardOpening } from "./opening";
 import { findCard, nextSeat, removeCard, teamOf, type Seat, type TrickPlay } from "./trick";
 
 export type SpadesPhase = "bidding" | "playing" | "handOver" | "gameOver";
@@ -18,6 +19,7 @@ export type SpadesState = {
   bags: [number, number];
   lastTrick: TrickPlay[];
   message: string;
+  opening?: CardOpening;
 };
 
 function rankValue(card: PlayingCard): number {
@@ -33,6 +35,7 @@ export function createSpadesGame(
   scores: [number, number] = [0, 0],
   bags: [number, number] = [0, 0],
   dealer: Seat = 3,
+  opening?: CardOpening,
 ): SpadesState {
   const first = nextSeat(dealer);
   return {
@@ -49,7 +52,8 @@ export function createSpadesGame(
     scores,
     bags,
     lastTrick: [],
-    message: "Bid how many tricks you will take. 0 is nil.",
+    opening,
+    message: "The next player after the dealer bids first. Bid how many tricks you will take. 0 is nil.",
   };
 }
 
@@ -212,7 +216,10 @@ export function applySpadesPlay(state: SpadesState, cardId: string, seat: Seat =
 
 export function nextSpadesHand(state: SpadesState, humanSeats: number[] = [0]): SpadesState {
   if (state.phase !== "handOver") return { ...state, message: "The hand is still going." };
-  return startSpadesIfComputerBids(createSpadesGame(state.scores, state.bags, nextSeat(state.dealer)), humanSeats);
+  return startSpadesIfComputerBids(
+    createSpadesGame(state.scores, state.bags, nextSeat(state.dealer), state.opening),
+    humanSeats,
+  );
 }
 
 function chooseCard(state: SpadesState, seat: Seat): PlayingCard | undefined {

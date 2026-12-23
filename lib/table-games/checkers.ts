@@ -1,3 +1,5 @@
+import type { DiceOpening } from "./opening";
+
 export type CheckersSide = "r" | "b";
 export type CheckersPiece = { side: CheckersSide; king: boolean } | null;
 
@@ -15,6 +17,7 @@ export type CheckersState = {
   lastMove: CheckersMove | null;
   message: string;
   score: { you: number; computer: number };
+  opening?: DiceOpening;
 };
 
 export function checkersIndex(row: number, col: number): number {
@@ -49,16 +52,17 @@ function startBoard(): CheckersPiece[] {
   return board;
 }
 
-export function createCheckersGame(): CheckersState {
+export function createCheckersGame(human: CheckersSide = "r", opening?: DiceOpening): CheckersState {
   return {
     gameId: "checkers",
     board: startBoard(),
     turn: "r",
-    human: "r",
+    human,
     status: "playing",
     winner: null,
     lastMove: null,
-    message: "You are red. Move a piece.",
+    opening,
+    message: human === "r" ? "You are red. Move a piece." : "You are black. Red moves first.",
     score: { you: 0, computer: 0 },
   };
 }

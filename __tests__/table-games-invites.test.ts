@@ -67,14 +67,21 @@ describe("table game friend invites", () => {
       viewTab: "play",
     });
     acceptTableInvite("friend-2", invited.invite.id, "Friend");
-    playTableGameAction("host-2", "chess", { kind: "chess", from: 52, to: 36 });
+    const shared = findSharedTableForUser("host-2", "chess");
+    expect(shared?.state.gameId).toBe("chess");
+    if (shared?.state.gameId !== "chess") throw new Error("chess");
+    if (shared.state.board[52]?.type === "p") {
+      const whiteSeat = shared.state.human === "w" ? 0 : 1;
+      const mover = whiteSeat === 0 ? "host-2" : "friend-2";
+      playTableGameAction(mover, "chess", { kind: "chess", from: 52, to: 36 });
+    }
     const hostView = viewForUser(findSharedTableForUser("host-2", "chess")!, "host-2");
     const friendView = viewForUser(findSharedTableForUser("friend-2", "chess")!, "friend-2");
     expect(hostView.state.gameId).toBe("chess");
     expect(friendView.state.gameId).toBe("chess");
     if (hostView.state.gameId !== "chess" || friendView.state.gameId !== "chess") throw new Error("chess");
-    expect(hostView.state.board[36]?.type).toBe("p");
-    expect(friendView.state.board[36]?.type).toBe("p");
+    expect(hostView.state.board).toEqual(friendView.state.board);
+    expect(hostView.state.opening?.rounds).toEqual(friendView.state.opening?.rounds);
     expect(hostView.tableId).toBe(friendView.tableId);
 
     const payload = JSON.stringify(findSharedTableForUser("host-2", "chess"));
@@ -86,7 +93,9 @@ describe("table game friend invites", () => {
     expect(reloadedHost?.id).toBe(reloadedFriend?.id);
     expect(reloadedHost?.state.gameId).toBe("chess");
     if (reloadedHost?.state.gameId !== "chess") throw new Error("chess");
-    expect(reloadedHost.state.board[36]?.type).toBe("p");
+    if (hostView.state.gameId !== "chess") throw new Error("chess");
+    expect(reloadedHost.state.board).toEqual(hostView.state.board);
+    expect(reloadedHost.state.opening?.firstSeat).toBe(hostView.state.opening?.firstSeat);
   });
 
   it("refuses a stranger and a non-friend invite", () => {

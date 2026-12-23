@@ -7,7 +7,8 @@ import {
   type PlayingCard,
   type Suit,
 } from "./cards";
-import { findCard, nextSeat, removeCard, teamOf, type Seat, type TrickPlay } from "./trick";
+import type { CardOpening } from "./opening";
+import { findCard, prevSeat, removeCard, teamOf, type Seat, type TrickPlay } from "./trick";
 
 export type EuchrePhase = "bid1" | "bid2" | "dealerDiscard" | "playing" | "handOver" | "gameOver";
 
@@ -30,6 +31,7 @@ export type EuchreState = {
   scores: [number, number];
   lastTrick: TrickPlay[];
   message: string;
+  opening?: CardOpening;
 };
 
 export function euchreSuit(card: PlayingCard, trump: Suit | null): Suit {
@@ -62,9 +64,13 @@ function deal(): { hands: PlayingCard[][]; kitty: PlayingCard[]; upcard: Playing
   return { hands: hands.map((hand) => sortHand(hand)), kitty, upcard: kitty[0]! };
 }
 
-export function createEuchreGame(scores: [number, number] = [0, 0], dealer: Seat = 3): EuchreState {
+export function createEuchreGame(
+  scores: [number, number] = [0, 0],
+  dealer: Seat = 3,
+  opening?: CardOpening,
+): EuchreState {
   const dealt = deal();
-  const first = nextSeat(dealer);
+  const first = prevSeat(dealer);
   return {
     gameId: "euchre",
     hands: dealt.hands,
@@ -83,7 +89,8 @@ export function createEuchreGame(scores: [number, number] = [0, 0], dealer: Seat
     tricksWon: [0, 0],
     scores,
     lastTrick: [],
-    message: `The upcard is ${dealt.upcard.rank} of ${dealt.upcard.suit}. Order it up or pass.`,
+    opening,
+    message: `The upcard is ${dealt.upcard.rank} of ${dealt.upcard.suit}. The player to the dealer's left orders up or passes.`,
   };
 }
 
@@ -95,8 +102,8 @@ function strength(hand: PlayingCard[], trump: Suit): number {
 }
 
 function firstLead(state: EuchreState, sittingOut: Seat | null): Seat {
-  let lead = nextSeat(state.dealer);
-  if (sittingOut === lead) lead = nextSeat(lead);
+  let lead = prevSeat(state.dealer);
+  if (sittingOut === lead) lead = prevSeat(lead);
   return lead;
 }
 
@@ -115,7 +122,7 @@ function beginPlay(state: EuchreState, trump: Suit, maker: Seat, alone: boolean)
     turn: lead,
     tricksWon: [0, 0],
     hands: state.hands.map((hand) => sortHand(hand, trump)),
-    message: `${trump} is trump. The next player after the dealer leads.`,
+    message: `${trump} is trump. The player to the dealer's left leads.`,
   };
 }
 
@@ -126,10 +133,10 @@ function afterBid1(state: EuchreState, humanSeats: number[] = [0]): EuchreState 
     if (strength(next.hands[next.turn]!, next.upcard.suit) >= 4.2) {
       return orderUp(next, next.turn, false, humanSeats);
     }
-    next = { ...next, turn: nextSeat(next.turn), passed: next.passed + 1 };
+    next = { ...next, turn: prevSeat(next.turn), passed: next.passed + 1 };
     guard += 1;
     if (next.passed >= 4) {
-      return { ...next, phase: "bid2", turn: nextSeat(next.dealer), passed: 0, message: "Second round. Name trump or pass." };
+      return { ...next, phase: "bid2", turn: prevSeat(next.dealer), passed: 0, message: "Second round. Name trump or pass." };
     }
   }
   return next;
@@ -211,7 +218,7 @@ export function applyEuchreAction(
 ): EuchreState {
   if (action.kind === "nextHand") {
     if (state.phase !== "handOver") return { ...state, message: "The hand is still going." };
-    return startEuchreComputer(createEuchreGame(state.scores, nextSeat(state.dealer)), humanSeats);
+    return startEuchreComputer(createEuchreGame(state.scores, prevSeat(state.dealer), state.opening), humanSeats);
   }
   if (state.turn !== seat && !(action.kind === "discard" && state.phase === "dealerDiscard" && state.dealer === seat)) {
     return { ...state, message: "Wait for your turn." };
@@ -224,14 +231,14 @@ export function applyEuchreAction(
         {
           ...state,
           phase: "bid2",
-          turn: nextSeat(state.dealer),
+          turn: prevSeat(state.dealer),
           passed: 0,
           message: "Second round. Name trump or pass.",
         },
         humanSeats,
       );
     }
-    return startEuchreComputer({ ...state, passed, turn: nextSeat(seat), message: "Passed." }, humanSeats);
+    return startEuchreComputer({ ...state, passed, turn: prevSeat(seat), message: "Passed." }, humanSeats);
   }
   if (action.kind === "order" && state.phase === "bid1") {
     return startEuchreComputer(orderUp(state, seat, Boolean(action.alone), humanSeats), humanSeats);
@@ -239,7 +246,7 @@ export function applyEuchreAction(
   if (action.kind === "pass" && state.phase === "bid2") {
     if (state.dealer === seat && state.passed >= 3) return { ...state, message: "You must name trump." };
     const passed = state.passed + 1;
-    return startEuchreComputer({ ...state, passed, turn: nextSeat(seat), message: "Passed." }, humanSeats);
+    return startEuchreComputer({ ...state, passed, turn: prevSeat(seat), message: "Passed." }, humanSeats);
   }
   if (action.kind === "call" && state.phase === "bid2") {
     if (action.suit === state.upcard.suit) return { ...state, message: "Name a different suit." };
@@ -313,8 +320,8 @@ function activeSeats(state: EuchreState): number {
 }
 
 function nextActive(state: EuchreState, seat: Seat): Seat {
-  let next = nextSeat(seat);
-  if (state.sittingOut === next) next = nextSeat(next);
+  let next = prevSeat(seat);
+  if (state.sittingOut === next) next = prevSeat(next);
   return next;
 }
 
@@ -355,7 +362,7 @@ function afterBid2(state: EuchreState, humanSeats: number[] = [0]): EuchreState 
     if (best.value >= 4 || next.turn === next.dealer) {
       return beginPlay(next, best.suit, next.turn, false);
     }
-    next = { ...next, turn: nextSeat(next.turn), passed: next.passed + 1 };
+    next = { ...next, turn: prevSeat(next.turn), passed: next.passed + 1 };
     guard += 1;
   }
   return next;

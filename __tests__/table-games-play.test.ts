@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyBackgammonMove, backgammonLegalMoves, createBackgammonGame, rollBackgammon } from "../lib/table-games/backgammon";
 import { applyCheckersMove, checkersLegalMoves, createCheckersGame } from "../lib/table-games/checkers";
 import { applyChessMove, chessLegalMoves, createChessGame } from "../lib/table-games/chess";
-import { applyEuchreAction, euchreLegalCards, startEuchreComputer } from "../lib/table-games/euchre";
+import { applyEuchreAction, createEuchreGame, euchreLegalCards, startEuchreComputer } from "../lib/table-games/euchre";
 import { applyHeartsAction, heartsLegalCards, playHeartsComputer } from "../lib/table-games/hearts";
 import { applyPinochleAction, pinochleLegalCards, startPinochleComputer } from "../lib/table-games/pinochle";
 import { applyTableGameAction, createTableGame } from "../lib/table-games/session";
@@ -38,7 +38,7 @@ describe("table games start, lead, and seat looks", () => {
   });
 
   it("lets the proper leader play after the upcard is ordered up", () => {
-    let game = startEuchreComputer(createTableGame("euchre") as ReturnType<typeof startEuchreComputer>);
+    let game = startEuchreComputer(createEuchreGame([0, 0], 1));
     expect(game.gameId).toBe("euchre");
     expect(game.phase).toBe("bid1");
     expect(game.turn).toBe(0);
@@ -62,12 +62,7 @@ describe("table games start, lead, and seat looks", () => {
   });
 
   it("makes the dealer pick up, discard, and then the left-hand player lead", () => {
-    let game = startEuchreComputer(
-      {
-        ...createTableGame("euchre"),
-        gameId: "euchre",
-      } as ReturnType<typeof startEuchreComputer>,
-    );
+    let game = startEuchreComputer(createEuchreGame([0, 0], 1));
     game = applyEuchreAction(game, { kind: "order" }, 0, [0]);
     expect(game.hands.every((hand) => hand.length === 5)).toBe(true);
     expect(game.phase).toBe("playing");
@@ -143,8 +138,7 @@ describe("table games start, lead, and seat looks", () => {
   });
 
   it("lets pinochle, spades, hearts, and euchre finish a hand", () => {
-    let euchre = createTableGame("euchre");
-    if (euchre.gameId !== "euchre") throw new Error("expected euchre");
+    let euchre = startEuchreComputer(createEuchreGame([0, 0], 1));
     if (euchre.phase === "bid1" && euchre.turn === 0) euchre = applyEuchreAction(euchre, { kind: "order" }, 0, [0]);
     let guard = 0;
     while (euchre.phase === "playing" && euchre.turn === 0 && guard < 20) {
@@ -155,9 +149,14 @@ describe("table games start, lead, and seat looks", () => {
     }
     expect(euchre.phase === "handOver" || euchre.phase === "gameOver").toBe(true);
 
-    let pinochle = startPinochleComputer(
-      applyPinochleAction(createTableGame("pinochle") as never, { kind: "bid", bid: 250 }, 0, [0]),
-    );
+    let pinochle = createTableGame("pinochle");
+    if (pinochle.gameId !== "pinochle") throw new Error("expected pinochle");
+    if (pinochle.phase === "bidding" && pinochle.turn === 0) {
+      pinochle = applyPinochleAction(pinochle, { kind: "bid", bid: Math.max(250, pinochle.highBid + 10) }, 0, [0]);
+    } else if (pinochle.phase === "bidding") {
+      pinochle = applyPinochleAction(pinochle, { kind: "pass" }, 0, [0]);
+    }
+    pinochle = startPinochleComputer(pinochle);
     if (pinochle.phase === "trump") {
       pinochle = applyPinochleAction(pinochle, { kind: "trump", suit: "spades" }, 0, [0]);
     }

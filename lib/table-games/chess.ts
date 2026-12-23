@@ -1,3 +1,5 @@
+import type { DiceOpening } from "./opening";
+
 export type ChessColor = "w" | "b";
 export type ChessPieceType = "k" | "q" | "r" | "b" | "n" | "p";
 export type ChessPiece = { color: ChessColor; type: ChessPieceType };
@@ -22,6 +24,7 @@ export type ChessState = {
   lastMove: ChessMove | null;
   message: string;
   score: { you: number; computer: number };
+  opening?: DiceOpening;
 };
 
 const FILES = "abcdefgh";
@@ -58,18 +61,19 @@ function startBoard(): ChessSquare[] {
   return board;
 }
 
-export function createChessGame(): ChessState {
+export function createChessGame(human: ChessColor = "w", opening?: DiceOpening): ChessState {
   return {
     gameId: "chess",
     board: startBoard(),
     turn: "w",
-    human: "w",
+    human,
     castling: { wK: true, wQ: true, bK: true, bQ: true },
     ep: null,
     status: "playing",
     winner: null,
     lastMove: null,
-    message: "You are White. Move a piece.",
+    opening,
+    message: human === "w" ? "You are White. Move a piece." : "You are Black. White moves first.",
     score: { you: 0, computer: 0 },
   };
 }

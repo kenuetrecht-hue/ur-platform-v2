@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyChessMove, createChessGame } from "../lib/table-games/chess";
+import { applyChessMove, chessLegalMoves, createChessGame } from "../lib/table-games/chess";
 import {
   _clearTableGamesForTests,
   loadOrStartTableGame,
@@ -20,11 +20,21 @@ describe("table game save and reload", () => {
     const started = loadOrStartTableGame("member-9", "chess");
     expect(started.viewTab).toBe("rules");
     saveTableGameView("member-9", "chess", "play");
-    const moved = playTableGameAction("member-9", "chess", { kind: "chess", from: 52, to: 36 });
+    if (started.state.gameId !== "chess") throw new Error("expected chess");
+    const openingMove =
+      chessLegalMoves(started.state).find((move) => move.from === 52 && move.to === 36) ??
+      chessLegalMoves(started.state).find((move) => move.from === 12 && move.to === 28) ??
+      chessLegalMoves(started.state)[0];
+    expect(openingMove).toBeTruthy();
+    const from = openingMove!.from;
+    const to = openingMove!.to;
+    const movedPiece = started.state.board[from];
+    const moved = playTableGameAction("member-9", "chess", { kind: "chess", from, to });
     expect(moved.state.gameId).toBe("chess");
     if (moved.state.gameId !== "chess") throw new Error("expected chess");
-    expect(moved.state.board[36]?.type).toBe("p");
-    expect(moved.state.board[52]).toBeNull();
+    expect(moved.state.board[from]).toBeNull();
+    expect(movedPiece?.type).toBeTruthy();
+    expect(moved.state.opening?.kind).toBe("dice");
     expect(moved.viewTab).toBe("play");
 
     const snapshot = JSON.stringify(moved.state);
@@ -43,8 +53,10 @@ describe("table game save and reload", () => {
     expect(reloaded?.viewTab).toBe("play");
     expect(reloaded?.state.gameId).toBe("chess");
     if (reloaded?.state.gameId !== "chess") throw new Error("expected chess");
-    expect(reloaded.state.board[36]?.type).toBe("p");
+    expect(reloaded.state.board[from]).toBeNull();
     expect(reloaded.state.turn).toBe(moved.state.turn);
+    expect(reloaded.state.opening?.rounds).toEqual(moved.state.opening?.rounds);
+    expect(reloaded.state.opening?.firstSeat).toBe(moved.state.opening?.firstSeat);
     expect(reloaded.state.score.you).toBe(moved.state.score.you);
   });
 

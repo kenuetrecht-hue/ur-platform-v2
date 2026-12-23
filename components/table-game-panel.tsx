@@ -14,9 +14,17 @@ import { euchreLegalCards, type EuchreState } from "@/lib/table-games/euchre";
 import { heartsLegalCards, type HeartsState } from "@/lib/table-games/hearts";
 import { TABLE_GAME_TITLES, type TableGameId } from "@/lib/table-games/ids";
 import { pinochleLegalCards, type PinochleState } from "@/lib/table-games/pinochle";
+import { cardOpeningLines, diceOpeningLines, squareTableSize } from "@/lib/table-games/opening";
 import { TABLE_GAME_RULES } from "@/lib/table-games/rules";
 import { seatsAroundTable } from "@/lib/table-games/seat-layout";
-import { tableGameScoreLabel, type TableGameAction, type TableGameState } from "@/lib/table-games/session";
+import {
+  backgammonSideForSeat,
+  checkersSideForSeat,
+  chessColorForSeat,
+  tableGameScoreLabel,
+  type TableGameAction,
+  type TableGameState,
+} from "@/lib/table-games/session";
 import { spadesLegalCards, type SpadesState } from "@/lib/table-games/spades";
 import { SEAT_NAMES } from "@/lib/table-games/trick";
 import { UR_TABLE_LOOK } from "@/lib/table-games/ur-look";
@@ -276,6 +284,8 @@ function FourSeatTable({
   center,
   nearCards,
   nearActions,
+  dealerSeat,
+  kitty,
 }: {
   mySeat: number;
   seats: SeatInfo[];
@@ -284,11 +294,14 @@ function FourSeatTable({
   center: ReactNode;
   nearCards: ReactNode;
   nearActions?: ReactNode;
+  dealerSeat?: number;
+  kitty?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
-  const tableSize = Math.min(560, Math.max(272, width - 16));
+  const tableSize = squareTableSize(width);
   const compact = tableSize < 400;
   const around = seatsAroundTable(mySeat, 4);
+  const kittyFor = (seat: number) => (dealerSeat === seat && kitty ? <View style={styles.kittyByDealer}>{kitty}</View> : null);
 
   const portraitFor = (seat: number) => {
     const info = seatInfo(seats, seat);
@@ -310,24 +323,28 @@ function FourSeatTable({
 
   return (
     <View style={styles.squareStage}>
-      <View style={[styles.squareTable, { width: tableSize, minHeight: tableSize }]}>
+      <View style={[styles.squareTable, { width: tableSize, height: tableSize }]}>
         <View style={styles.seatTop}>
           {portraitFor(around.across)}
           {opponentFront(around.across, "across")}
+          {kittyFor(around.across)}
         </View>
         <View style={styles.midRow}>
           <View style={styles.seatLeft}>
             {portraitFor(around.left)}
             {opponentFront(around.left, "side")}
+            {kittyFor(around.left)}
           </View>
           <View style={[styles.squareCenter, compact ? styles.squareCenterCompact : null]}>{center}</View>
           <View style={styles.seatRight}>
+            {kittyFor(around.right)}
             {opponentFront(around.right, "side")}
             {portraitFor(around.right)}
           </View>
         </View>
         <View style={styles.seatBottom}>
           <View style={styles.nearCards}>{nearCards}</View>
+          {kittyFor(around.near)}
           {portraitFor(around.near)}
         </View>
       </View>
@@ -483,6 +500,7 @@ export function TableGamePanel({ gameId, fullPlay = false }: Props) {
           ) : (
             <>
           <Text style={{ color: UR_TABLE_LOOK.goldSoft }}>{tableGameScoreLabel(state)}</Text>
+          <OpeningBanner state={state} seats={seats} mySeat={mySeat} />
           <Text style={{ color: UR_TABLE_LOOK.cream }}>{state.message}</Text>
           {play.isPending ? <ActivityIndicator color={colors.gold} /> : null}
           <TableSeatLookPicker />
@@ -503,7 +521,7 @@ export function TableGamePanel({ gameId, fullPlay = false }: Props) {
                   chessFrom={chessFrom}
                   targets={chessTargets}
                   onSquare={(index) => {
-                    const myColor = mySeat === 1 ? "b" : "w";
+                    const myColor = chessColorForSeat(state, mySeat);
                     if (state.status !== "playing" || state.turn !== myColor) return;
                     if (chessFrom === null) {
                       if (state.board[index]?.color === myColor) setChessFrom(index);
@@ -529,7 +547,7 @@ export function TableGamePanel({ gameId, fullPlay = false }: Props) {
                   state={state}
                   path={checkersPath}
                   onSquare={(index) => {
-                    const mySide = mySeat === 1 ? "b" : "r";
+                    const mySide = checkersSideForSeat(state, mySeat);
                     if (state.status !== "playing" || state.turn !== mySide) return;
                     const legal = checkersLegalMoves(state);
                     if (!checkersPath.length) {
@@ -706,17 +724,11 @@ function EuchrePlay({
         seats={seats}
         counts={state.hands.map((hand) => hand.length)}
         sittingOut={state.sittingOut}
+        dealerSeat={state.dealer}
+        kitty={<EuchreKitty state={state} />}
         center={
           <View style={{ alignItems: "center", gap: 6 }}>
-            <Text style={styles.tableCopy}>
-              Upcard {state.upcard.rank}
-              {SUIT_MARK[state.upcard.suit]}
-              {state.trump ? ` · Trump ${state.trump}` : ""}
-            </Text>
-            <CardFace card={state.upcard} />
-            {state.kitty.length > 1 ? (
-              <OpponentCards count={state.kitty.length - 1} compact axis="across" />
-            ) : null}
+            {state.trump ? <Text style={styles.tableCopy}>Trump {state.trump}</Text> : null}
             <TrickLine trick={state.trick} mySeat={mySeat} />
           </View>
         }
@@ -815,6 +827,71 @@ function PinochlePlay({
         }
       />
       {state.phase === "handOver" ? <ActionBtn label="Next hand" onPress={() => act({ kind: "nextHand" })} /> : null}
+    </View>
+  );
+}
+
+function OpeningBanner({
+  state,
+  seats,
+  mySeat,
+}: {
+  state: TableGameState;
+  seats: SeatInfo[];
+  mySeat: number;
+}) {
+  const names = [0, 1, 2, 3].map((seat) => seatLabel(seats, seat, mySeat));
+  const twoNames = [seatLabel(seats, mySeat, mySeat), seatLabel(seats, mySeat === 0 ? 1 : 0, mySeat)];
+  if (state.gameId === "chess" || state.gameId === "checkers" || state.gameId === "backgammon") {
+    if (!state.opening) return null;
+    return (
+      <View style={{ gap: 2 }}>
+        {diceOpeningLines(state.opening, twoNames).map((line) => (
+          <Text key={line} style={{ color: UR_TABLE_LOOK.goldSoft }}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  if (!state.opening) return null;
+  const turnName = seatLabel(seats, state.turn, mySeat);
+  const dealerName = seatLabel(seats, "dealer" in state ? state.dealer : state.opening.dealer, mySeat);
+  return (
+    <View style={{ gap: 2 }}>
+      {cardOpeningLines(state.opening, names).map((line) => (
+        <Text key={line} style={{ color: UR_TABLE_LOOK.goldSoft }}>
+          {line}
+        </Text>
+      ))}
+      <Text style={{ color: UR_TABLE_LOOK.cream }}>
+        Dealer: {dealerName}. Turn: {turnName}.
+      </Text>
+    </View>
+  );
+}
+
+function EuchreKitty({ state }: { state: EuchreState }) {
+  const faceDown = Math.max(0, (state.kitty?.length ?? 4) - (state.phase === "bid1" ? 1 : 0));
+  const showUpcard = state.phase === "bid1";
+  return (
+    <View style={styles.kittyPile} accessibilityLabel="Kitty by the dealer">
+      <Text style={styles.tableCopy}>Kitty</Text>
+      <View style={styles.kittyStack}>
+        {Array.from({ length: Math.min(3, faceDown) }).map((_, index) => (
+          <View key={`kitty-down-${index}`} style={[styles.kittyBack, { top: 10 - index * 3, left: 8 - index * 2 }]}>
+            <CardBack compact tiny />
+          </View>
+        ))}
+        {showUpcard ? (
+          <View style={styles.kittyUp}>
+            <CardFace card={state.upcard} compact />
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.tableCopy}>
+        {showUpcard ? "1 up, 3 down" : `${Math.max(0, faceDown)} face down`}
+      </Text>
     </View>
   );
 }
@@ -984,7 +1061,7 @@ function BackgammonPlay({
   act: (action: TableGameAction) => void;
 }) {
   const legal = backgammonLegalMoves(state);
-  const mySide = mySeat === 1 ? "b" : "w";
+  const mySide = backgammonSideForSeat(state, mySeat);
   const { width } = useWindowDimensions();
   const pointWidth = width < 400 ? 36 : 48;
   return (
@@ -1100,8 +1177,8 @@ const styles = StyleSheet.create({
     backgroundColor: UR_TABLE_LOOK.indigo,
     paddingVertical: 10,
     paddingHorizontal: 8,
-    gap: 8,
-    overflow: "visible",
+    gap: 6,
+    overflow: "hidden",
   },
   seatTop: {
     alignItems: "center",
@@ -1109,6 +1186,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   midRow: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1134,7 +1212,8 @@ const styles = StyleSheet.create({
   },
   squareCenter: {
     flex: 1,
-    minHeight: 120,
+    minHeight: 88,
+    maxHeight: 168,
     borderRadius: 18,
     borderWidth: 2,
     borderColor: UR_TABLE_LOOK.goldSoft,
@@ -1145,9 +1224,15 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   squareCenterCompact: {
-    minHeight: 108,
+    minHeight: 80,
+    maxHeight: 148,
     padding: 4,
   },
+  kittyByDealer: { alignItems: "center", justifyContent: "center" },
+  kittyPile: { alignItems: "center", gap: 2 },
+  kittyStack: { width: 46, height: 62, alignItems: "center", justifyContent: "center" },
+  kittyBack: { position: "absolute", top: 8, left: 6 },
+  kittyUp: { position: "absolute", top: 0, left: 0 },
   nearCards: { alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4, width: "100%" },
   nearActions: { alignItems: "center", gap: 6, width: "100%" },
   boardTable: {

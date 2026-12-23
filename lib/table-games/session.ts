@@ -4,6 +4,7 @@ import { applyCheckersMove, createCheckersGame, playCheckersComputer, type Check
 import { applyChessMove, createChessGame, playChessComputer, type ChessPromote, type ChessState } from "./chess";
 import { applyEuchreAction, createEuchreGame, startEuchreComputer, type EuchreState } from "./euchre";
 import { applyHeartsAction, createHeartsGame, playHeartsComputer, type HeartsState } from "./hearts";
+import { buildCardOpening, chooseFirstByDice } from "./opening";
 import { applyPinochleAction, createPinochleGame, startPinochleComputer, type PinochleState } from "./pinochle";
 import { applySpadesBid, applySpadesPlay, createSpadesGame, nextSpadesHand, playSpadesComputer, type SpadesState } from "./spades";
 import type { TableGameId } from "./ids";
@@ -38,14 +39,56 @@ function asSeat(value: number): Seat {
   return (value % 4) as Seat;
 }
 
-export function createTableGame(gameId: TableGameId, humanSeats: number[] = [0]): TableGameState {
-  if (gameId === "pinochle") return startPinochleComputer(createPinochleGame(), humanSeats);
-  if (gameId === "euchre") return startEuchreComputer(createEuchreGame(), humanSeats);
-  if (gameId === "spades") return playSpadesComputer(createSpadesGame(), humanSeats);
-  if (gameId === "hearts") return playHeartsComputer(createHeartsGame(), humanSeats);
-  if (gameId === "chess") return createChessGame();
-  if (gameId === "checkers") return createCheckersGame();
-  return createBackgammonGame();
+export function chessColorForSeat(state: ChessState, seat: number): "w" | "b" {
+  if (seat === 0) return state.human;
+  return state.human === "w" ? "b" : "w";
+}
+
+export function checkersSideForSeat(state: CheckersState, seat: number): "r" | "b" {
+  if (seat === 0) return state.human;
+  return state.human === "r" ? "b" : "r";
+}
+
+export function backgammonSideForSeat(state: BackgammonState, seat: number): "w" | "b" {
+  if (seat === 0) return state.human;
+  return state.human === "w" ? "b" : "w";
+}
+
+export function createTableGame(
+  gameId: TableGameId,
+  humanSeats: number[] = [0],
+  random: () => number = Math.random,
+): TableGameState {
+  const twoPlayerFriend = humanSeats.includes(1);
+  if (gameId === "pinochle") {
+    const opening = buildCardOpening("pinochle", random);
+    return startPinochleComputer(createPinochleGame([0, 0], opening.dealer as Seat, opening), humanSeats);
+  }
+  if (gameId === "euchre") {
+    const opening = buildCardOpening("euchre", random);
+    return startEuchreComputer(createEuchreGame([0, 0], opening.dealer as Seat, opening), humanSeats);
+  }
+  if (gameId === "spades") {
+    const opening = buildCardOpening("spades", random);
+    return playSpadesComputer(createSpadesGame([0, 0], [0, 0], opening.dealer as Seat, opening), humanSeats);
+  }
+  if (gameId === "hearts") {
+    const opening = buildCardOpening("hearts", random);
+    return playHeartsComputer(createHeartsGame([0, 0, 0, 0], 0, opening.dealer as Seat, opening), humanSeats);
+  }
+  if (gameId === "chess") {
+    const opening = chooseFirstByDice(random);
+    const game = createChessGame(opening.firstSeat === 0 ? "w" : "b", opening);
+    return twoPlayerFriend ? game : playChessComputer(game, true);
+  }
+  if (gameId === "checkers") {
+    const opening = chooseFirstByDice(random);
+    const game = createCheckersGame(opening.firstSeat === 0 ? "r" : "b", opening);
+    return twoPlayerFriend ? game : playCheckersComputer(game, true);
+  }
+  const opening = chooseFirstByDice(random);
+  const game = createBackgammonGame(opening.firstSeat === 0 ? "w" : "b", opening);
+  return twoPlayerFriend ? game : playBackgammonComputer(game, true);
 }
 
 export function applyTableGameAction(
@@ -96,7 +139,7 @@ export function applyTableGameAction(
   }
   if (state.gameId === "chess") {
     if (action.kind !== "chess") return { ...state, message: "That chess action is not legal now." };
-    const myColor = control.actingSeat === 1 ? "b" : "w";
+    const myColor = chessColorForSeat(state, control.actingSeat);
     if (state.turn !== myColor) return { ...state, message: "Wait for your turn." };
     return playChessComputer(
       applyChessMove(state, { from: action.from, to: action.to, promote: action.promote }),
@@ -105,11 +148,11 @@ export function applyTableGameAction(
   }
   if (state.gameId === "checkers") {
     if (action.kind !== "checkers") return { ...state, message: "That checkers action is not legal now." };
-    const mySide = control.actingSeat === 1 ? "b" : "r";
+    const mySide = checkersSideForSeat(state, control.actingSeat);
     if (state.turn !== mySide) return { ...state, message: "Wait for your turn." };
     return playCheckersComputer(applyCheckersMove(state, { path: action.path }), !twoPlayerFriend);
   }
-  const mySide = control.actingSeat === 1 ? "b" : "w";
+  const mySide = backgammonSideForSeat(state, control.actingSeat);
   if (state.turn !== mySide) return { ...state, message: "Wait for your turn." };
   if (action.kind === "roll") return playBackgammonComputer(rollBackgammon(state), !twoPlayerFriend);
   if (action.kind === "backgammon") {

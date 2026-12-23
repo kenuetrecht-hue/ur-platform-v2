@@ -16,6 +16,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
       "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "The deck has 48 cards: two copies of 9, jack, queen, king, 10, and ace in each suit.",
       "Each player gets 12 cards. There is no kitty.",
+      "At the start of the game the deck is shuffled and each player draws one card. The highest card deals. A tie draws again.",
       "The next player after the dealer opens the bid. The lowest opening bid is 250.",
     ],
     turnOrder: [
@@ -45,13 +46,14 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
     setup: [
       "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "The deck has 24 cards: 9, 10, jack, queen, king, and ace in each suit.",
-      "Each player gets 5 cards. Four cards stay in the kitty. The top kitty card is turned up.",
+      "Each player gets 5 cards. Four cards stay in the kitty by the dealer: one card face up, three face down under it.",
+      "At the start of the game the deck is shuffled and each player draws one card. The highest card deals. A tie draws again.",
     ],
     turnOrder: [
-      "The next player after the dealer speaks first. Players may order up the turned suit or pass.",
+      "The player to the dealer's left speaks first. Players may order up the turned suit or pass.",
       "If the turned suit is ordered up, the dealer picks up that card and discards one card.",
       "If everyone passes, a second round lets a player name a different trump suit, or pass again.",
-      "If all pass twice, the dealer must name trump. The next player after the dealer leads the first trick. If that player sits out a lone hand, the following player leads. The winner of a trick leads the next.",
+      "If all pass twice, the dealer must name trump. The player to the dealer's left leads the first trick. If that player sits out a lone hand, the following player leads. The winner of a trick leads the next.",
     ],
     legalMoves: [
       "The jack of trump is the right bower and is the highest trump. The jack of the same color is the left bower and counts as trump.",
@@ -74,6 +76,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
     setup: [
       "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "A full 52-card deck is dealt, 13 cards to each player.",
+      "At the start of the game the deck is shuffled and each player draws one card. The highest card deals. A tie draws again.",
       "Spades are always trump.",
     ],
     turnOrder: [
@@ -103,6 +106,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
     setup: [
       "Four seats. You sit at the bottom. The next player sits on the right, then the top, then the left. Each player plays for themselves.",
       "A full 52-card deck is dealt, 13 cards to each player.",
+      "At the start of the game the deck is shuffled and each player draws one card. The highest card deals. A tie draws again.",
       "There is no trump.",
     ],
     turnOrder: [
@@ -134,6 +138,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
       "White’s queen starts on a light square on the left of the king. Black’s queen starts on a dark square.",
     ],
     turnOrder: [
+      "Each player rolls a die. The higher roll plays White and moves first. A tie means both roll again.",
       "White moves first. Players then take turns moving one piece.",
       "A turn is one legal move, including castling or a capture.",
     ],
@@ -162,6 +167,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
       "Each side starts with 12 men on the three rows closest to that player.",
     ],
     turnOrder: [
+      "Each player rolls a die. The higher roll plays red and moves first. A tie means both roll again.",
       "Red moves first. Players then take turns.",
       "A turn is one quiet move or a full jump sequence.",
     ],
@@ -189,6 +195,7 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
       "This table is a board game only. There is no betting and no cash play.",
     ],
     turnOrder: [
+      "Each player rolls one die to see who goes first. The higher roll starts. A tie means both roll again.",
       "Each turn starts with a roll of two dice. Matching dice are played four times.",
       "You must use both dice if you can. If only one die can be used, you must use the higher die when that is possible.",
       "After you finish your moves, the computer rolls and plays.",
