@@ -27,6 +27,15 @@ import {
   viewForUser,
 } from "./table-invite-service";
 import { hidePrivateTableState } from "../../lib/table-games/session";
+import { startEuchreComputer } from "../../lib/table-games/euchre";
+import { startPinochleComputer } from "../../lib/table-games/pinochle";
+import { playSpadesComputer } from "../../lib/table-games/spades";
+import { playHeartsComputer } from "../../lib/table-games/hearts";
+import {
+  _clearTableSeatLooksForTests,
+  hydrateTableSeatLooksFromDatabase,
+  seatLookView,
+} from "./table-seat-look-service";
 
 export type TableGameView = "rules" | "play";
 
@@ -67,6 +76,7 @@ export function _clearTableGamesForTests(): void {
   gamesByUser.clear();
   uiByUser.clear();
   _clearTableInvitesForTests();
+  _clearTableSeatLooksForTests();
 }
 
 export function restoreTableGames(
@@ -96,6 +106,15 @@ export async function hydrateTableGamesFromDatabase(): Promise<void> {
   restoreTableGames(await loadMemberTableGames());
   restoreTableGamesUi(await loadMemberTableGamesUi());
   await hydrateSharedTablesFromDatabase();
+  await hydrateTableSeatLooksFromDatabase();
+}
+
+function resumeCardGame(state: TableGameState): TableGameState {
+  if (state.gameId === "euchre") return startEuchreComputer(state);
+  if (state.gameId === "pinochle") return startPinochleComputer(state);
+  if (state.gameId === "spades") return playSpadesComputer(state);
+  if (state.gameId === "hearts") return playHeartsComputer(state);
+  return state;
 }
 
 function persistGame(userId: string, gameId: TableGameId, saved: SavedGame): void {
@@ -139,7 +158,16 @@ export function loadOrStartTableGame(userId: string, gameId: TableGameId): Saved
     };
   }
   const existing = userGames(userId).get(gameId);
-  if (existing) return existing;
+  if (existing) {
+    const resumed = resumeCardGame(existing.state);
+    if (JSON.stringify(resumed) !== JSON.stringify(existing.state)) {
+      const saved: SavedGame = { ...existing, state: resumed, updatedAt: new Date().toISOString() };
+      userGames(userId).set(gameId, saved);
+      persistGame(userId, gameId, saved);
+      return saved;
+    }
+    return existing;
+  }
   const saved: SavedGame = {
     state: createTableGame(gameId),
     viewTab: "rules",
@@ -205,12 +233,13 @@ export function loadTableGameForViewer(userId: string, gameId: TableGameId) {
     tableId: null as string | null,
     mySeat: 0,
     seats: [
-      { seat: 0, userId, name: "You", kind: "human" as const },
+      { seat: 0, userId, name: "You", kind: "human" as const, look: seatLookView(userId) },
       ...Array.from({ length: gameId === "chess" || gameId === "checkers" || gameId === "backgammon" ? 1 : 3 }, (_, i) => ({
         seat: i + 1,
         userId: null,
         name: "Computer",
         kind: "computer" as const,
+        look: seatLookView(null),
       })),
     ],
     state: hidePrivateTableState(saved.state, 0),

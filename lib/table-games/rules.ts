@@ -13,15 +13,15 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
   pinochle: {
     title: "Pinochle",
     setup: [
-      "Four seats. You sit South. North is your partner. East and West are the other team.",
+      "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "The deck has 48 cards: two copies of 9, jack, queen, king, 10, and ace in each suit.",
       "Each player gets 12 cards. There is no kitty.",
-      "The dealer’s left opens the bid. The lowest opening bid is 250.",
+      "The next player after the dealer opens the bid. The lowest opening bid is 250.",
     ],
     turnOrder: [
-      "Bidding goes clockwise. A player may raise or pass. After three passes, the high bidder names trump.",
+      "Bidding goes to the right, then across, then left. A player may raise or pass. After three passes, the high bidder names trump.",
       "Each player then shows meld. Meld is scored before tricks.",
-      "The high bidder leads the first trick. Play continues clockwise.",
+      "The high bidder leads the first trick. Play continues to the right, then across, then left.",
       "The winner of a trick leads the next trick.",
     ],
     legalMoves: [
@@ -43,15 +43,15 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
   euchre: {
     title: "Euchre",
     setup: [
-      "Four seats. You sit South. North is your partner. East and West are the other team.",
+      "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "The deck has 24 cards: 9, 10, jack, queen, king, and ace in each suit.",
       "Each player gets 5 cards. Four cards stay in the kitty. The top kitty card is turned up.",
     ],
     turnOrder: [
-      "The player left of the dealer speaks first. Players may order up the turned suit or pass.",
+      "The next player after the dealer speaks first. Players may order up the turned suit or pass.",
       "If the turned suit is ordered up, the dealer picks up that card and discards one card.",
       "If everyone passes, a second round lets a player name a different trump suit, or pass again.",
-      "If all pass twice, the dealer must name trump. The maker’s side leads first after the bid. The winner of a trick leads the next.",
+      "If all pass twice, the dealer must name trump. The next player after the dealer leads the first trick. If that player sits out a lone hand, the following player leads. The winner of a trick leads the next.",
     ],
     legalMoves: [
       "The jack of trump is the right bower and is the highest trump. The jack of the same color is the left bower and counts as trump.",
@@ -72,14 +72,14 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
   spades: {
     title: "Spades",
     setup: [
-      "Four seats. You sit South. North is your partner. East and West are the other team.",
+      "Four seats. You sit at the bottom. Your partner sits across. The next player sits on the right, then the top, then the left.",
       "A full 52-card deck is dealt, 13 cards to each player.",
       "Spades are always trump.",
     ],
     turnOrder: [
       "Each player bids how many tricks they expect to take, from 0 to 13. A bid of 0 is nil.",
-      "The player left of the dealer leads the first trick. The 2 of clubs is not required.",
-      "Play goes clockwise. The winner of a trick leads the next.",
+      "The next player after the dealer leads the first trick. The 2 of clubs is not required.",
+      "Play goes to the right, then across, then left. The winner of a trick leads the next.",
       "Spades cannot be led until a spade has been played, unless the leader has only spades.",
     ],
     legalMoves: [
@@ -101,14 +101,14 @@ export const TABLE_GAME_RULES: Record<TableGameId, GameRules> = {
   hearts: {
     title: "Hearts",
     setup: [
-      "Four seats. You sit South. Each player plays for themselves.",
+      "Four seats. You sit at the bottom. The next player sits on the right, then the top, then the left. Each player plays for themselves.",
       "A full 52-card deck is dealt, 13 cards to each player.",
       "There is no trump.",
     ],
     turnOrder: [
       "Before play, each player passes 3 cards. The pass goes left, then right, then across, then a hand with no pass.",
       "The player with the 2 of clubs leads it to start the first trick.",
-      "Play goes clockwise. The winner of a trick leads the next.",
+      "Play goes to the right, then across, then left. The winner of a trick leads the next.",
       "Hearts cannot be led until a heart has been played, unless the leader has only hearts.",
     ],
     legalMoves: [

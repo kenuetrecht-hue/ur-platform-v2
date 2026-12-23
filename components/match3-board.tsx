@@ -97,20 +97,20 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
   }
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.surface, borderColor: colors.gold }]}>
+    <View style={[styles.wrap, { backgroundColor: "#312E81", borderColor: "#FFD700" }]}>
       <Text style={[styles.kicker, { color: colors.gold }]}>
         UR match · Level {board.level} of {board.levelCount}
       </Text>
       <Text style={[styles.title, { color: colors.gold }]}>{spec.title}</Text>
       <View style={styles.stats}>
-        <Text style={[styles.stat, { color: colors.foreground }]}>Score {board.score}</Text>
-        <Text style={[styles.stat, { color: colors.foreground }]}>Goal {board.scoreToWin}</Text>
-        <Text style={[styles.stat, { color: colors.foreground }]}>Moves {board.movesLeft}</Text>
+        <Text style={[styles.stat, { color: "#FFFBEA" }]}>Score {board.score}</Text>
+        <Text style={[styles.stat, { color: "#FFFBEA" }]}>Goal {board.scoreToWin}</Text>
+        <Text style={[styles.stat, { color: "#FFFBEA" }]}>Moves {board.movesLeft}</Text>
       </View>
       <View style={[styles.barTrack, { backgroundColor: colors.border }]}>
         <View style={[styles.barFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: colors.primary }]} />
       </View>
-      <Text style={[styles.message, { color: colors.muted }]}>{board.lastMessage}</Text>
+      <Text style={[styles.message, { color: "#FFF4B0" }]}>{board.lastMessage}</Text>
 
       <View style={styles.grid} pointerEvents={boardReady ? "auto" : "none"}>
         {board.grid.map((row, r) => (
@@ -177,7 +177,7 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
               setLevel(next);
               setBoard(startLevel(spec, next));
             }}
-            style={[styles.btn, { backgroundColor: "#15803d" }]}
+            style={[styles.btn, { backgroundColor: colors.primary }]}
           >
             <Text pointerEvents="none" style={styles.btnText}>
               Next level
@@ -210,8 +210,8 @@ export function Match3Board({ spec, extraMovesReady = 0, onNeedExtraMoves, onUse
 const styles = StyleSheet.create({
   wrap: {
     marginHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 28,
+    borderWidth: 4,
     padding: 14,
     gap: 8,
   },

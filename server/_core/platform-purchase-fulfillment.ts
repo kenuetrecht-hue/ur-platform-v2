@@ -30,6 +30,8 @@ import { grantFaceFilterPass } from "./face-filter-pass-service";
 import { grantFeedPin } from "./social-feed-service";
 import { FEED_PIN_CENTS } from "../../lib/social-money";
 import { grantExtraMoves } from "./games-access-service";
+import { grantBoughtTableAvatar } from "./table-seat-look-service";
+import { TABLE_AVATAR_PRICE_CENTS } from "../../lib/table-games/avatars";
 
 const PLATFORM_KINDS = new Set([
   "usage_credit",
@@ -54,6 +56,7 @@ const PLATFORM_KINDS = new Set([
   "face_filter_pass",
   "feed_pin",
   "game_extra_moves",
+  "table_avatar",
 ]);
 
 function emailOf(metadata: Record<string, string>): string {
@@ -218,6 +221,14 @@ export function fulfillPlatformPurchase(
       return { handled: true, ignored: false };
     case "game_extra_moves":
       grantExtraMoves(userId);
+      return { handled: true, ignored: false };
+    case "table_avatar":
+      try {
+        if (priceCents !== TABLE_AVATAR_PRICE_CENTS) return { handled: false, ignored: true };
+        grantBoughtTableAvatar(userId, metadata.avatarId ?? "");
+      } catch {
+        return { handled: false, ignored: true };
+      }
       return { handled: true, ignored: false };
     case "feed_pin":
       try {

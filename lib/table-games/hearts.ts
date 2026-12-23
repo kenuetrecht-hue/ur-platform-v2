@@ -226,11 +226,12 @@ export function applyHeartsAction(
   return playCard(state, seat, card);
 }
 
-function chooseComputerCard(state: HeartsState, seat: Seat): PlayingCard {
+function chooseComputerCard(state: HeartsState, seat: Seat): PlayingCard | undefined {
   const legal = heartsLegalCards(state, seat);
+  if (!legal.length) return undefined;
   if (!state.trick.length) {
     const low = [...legal].sort((a, b) => rankValue(a) - rankValue(b));
-    return low[0]!;
+    return low[0];
   }
   const led = state.trick[0]!.card.suit;
   const follow = legal.filter((card) => card.suit === led);
@@ -241,7 +242,7 @@ function chooseComputerCard(state: HeartsState, seat: Seat): PlayingCard {
     return under[0] ?? [...follow].sort((a, b) => rankValue(a) - rankValue(b))[0]!;
   }
   const dump = [...legal].sort((a, b) => pointsOf(b) - pointsOf(a) || rankValue(b) - rankValue(a));
-  return dump[0]!;
+  return dump[0];
 }
 
 export function playHeartsComputer(state: HeartsState, humanSeats: number[] = [0]): HeartsState {
@@ -249,6 +250,7 @@ export function playHeartsComputer(state: HeartsState, humanSeats: number[] = [0
   let guard = 0;
   while (next.phase === "playing" && !humanSeats.includes(next.turn) && guard < 16) {
     const card = chooseComputerCard(next, next.turn);
+    if (!card) break;
     next = playCard(next, next.turn, card);
     guard += 1;
   }

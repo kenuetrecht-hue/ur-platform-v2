@@ -2,7 +2,7 @@ import type { PlayingCard, Suit } from "./cards";
 
 export type Seat = 0 | 1 | 2 | 3;
 
-export const SEAT_NAMES = ["You", "West", "North", "East"] as const;
+export const SEAT_NAMES = ["You", "Right", "Across", "Left"] as const;
 
 export function nextSeat(seat: Seat): Seat {
   return ((seat + 1) % 4) as Seat;

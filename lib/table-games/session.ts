@@ -127,7 +127,7 @@ export function tableGameScoreLabel(state: TableGameState): string {
     return `You ${state.score.you} · Other ${state.score.computer}`;
   }
   if (state.gameId === "hearts") {
-    return `You ${state.scores[0]} · West ${state.scores[1]} · North ${state.scores[2]} · East ${state.scores[3]}`;
+    return `You ${state.scores[0]} · Right ${state.scores[1]} · Across ${state.scores[2]} · Left ${state.scores[3]}`;
   }
   return `Your team ${state.scores[0]} · Other team ${state.scores[1]}`;
 }

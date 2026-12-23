@@ -200,6 +200,40 @@ export async function ensureGamesTables(): Promise<void> {
       KEY sharedGameInvites_table (tableId)
     )
   `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberTableSeatLooks (
+      userId varchar(128) NOT NULL,
+      kind varchar(16) NOT NULL,
+      photoUrl varchar(400) NULL,
+      avatarId varchar(64) NULL,
+      chosen tinyint NOT NULL DEFAULT 1,
+      updatedAt varchar(40) NOT NULL,
+      PRIMARY KEY (userId)
+    )
+  `);
+  try {
+    await db.execute(sql`ALTER TABLE memberTableSeatLooks ADD COLUMN chosen tinyint NOT NULL DEFAULT 1`);
+  } catch {
+    /* column already exists */
+  }
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS tableAvatarShop (
+      id varchar(16) NOT NULL,
+      payloadJson text NOT NULL,
+      updatedAt varchar(40) NOT NULL,
+      PRIMARY KEY (id)
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS memberTableAvatars (
+      userId varchar(128) NOT NULL,
+      avatarId varchar(64) NOT NULL,
+      name varchar(80) NOT NULL,
+      imageUrl varchar(400) NOT NULL,
+      boughtAt varchar(40) NOT NULL,
+      PRIMARY KEY (userId, avatarId)
+    )
+  `);
 }
 
 export type StoredTableGame = {
@@ -345,6 +379,124 @@ export async function loadSharedGameInvites(): Promise<StoredSharedGameInvite[]>
     );
   } catch (error) {
     console.warn("[games] load table invites failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+export type StoredTableSeatLook = {
+  userId: string;
+  kind: string;
+  photoUrl: string | null;
+  avatarId: string | null;
+  chosen: number | boolean;
+  updatedAt: string;
+};
+
+export type StoredTableAvatarShop = {
+  id: string;
+  payloadJson: string;
+  updatedAt: string;
+};
+
+export type StoredMemberTableAvatar = {
+  userId: string;
+  avatarId: string;
+  name: string;
+  imageUrl: string;
+  boughtAt: string;
+};
+
+export async function saveMemberTableSeatLook(row: StoredTableSeatLook): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO memberTableSeatLooks (userId, kind, photoUrl, avatarId, chosen, updatedAt)
+      VALUES (${row.userId}, ${row.kind}, ${row.photoUrl}, ${row.avatarId}, ${row.chosen ? 1 : 0}, ${row.updatedAt})
+      ON DUPLICATE KEY UPDATE
+        kind = VALUES(kind),
+        photoUrl = VALUES(photoUrl),
+        avatarId = VALUES(avatarId),
+        chosen = VALUES(chosen),
+        updatedAt = VALUES(updatedAt)
+    `);
+  } catch (error) {
+    console.warn("[games] save seat look failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadMemberTableSeatLooks(): Promise<StoredTableSeatLook[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM memberTableSeatLooks`);
+    return rowsOf<StoredTableSeatLook>(result).filter((row) => typeof row.userId === "string");
+  } catch (error) {
+    console.warn("[games] load seat looks failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+export async function saveTableAvatarShop(row: StoredTableAvatarShop): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO tableAvatarShop (id, payloadJson, updatedAt)
+      VALUES (${row.id}, ${row.payloadJson}, ${row.updatedAt})
+      ON DUPLICATE KEY UPDATE
+        payloadJson = VALUES(payloadJson),
+        updatedAt = VALUES(updatedAt)
+    `);
+  } catch (error) {
+    console.warn("[games] save avatar shop failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadTableAvatarShop(): Promise<StoredTableAvatarShop | null> {
+  const db = await dbOrNull();
+  if (!db) return null;
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM tableAvatarShop WHERE id = ${"current"} LIMIT 1`);
+    return rowsOf<StoredTableAvatarShop>(result)[0] ?? null;
+  } catch (error) {
+    console.warn("[games] load avatar shop failed", error instanceof Error ? error.message : "unknown");
+    return null;
+  }
+}
+
+export async function saveMemberTableAvatar(row: StoredMemberTableAvatar): Promise<void> {
+  const db = await dbOrNull();
+  if (!db) return;
+  try {
+    await ensureGamesTables();
+    await db.execute(sql`
+      INSERT INTO memberTableAvatars (userId, avatarId, name, imageUrl, boughtAt)
+      VALUES (${row.userId}, ${row.avatarId}, ${row.name}, ${row.imageUrl}, ${row.boughtAt})
+      ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        imageUrl = VALUES(imageUrl)
+    `);
+  } catch (error) {
+    console.warn("[games] save owned avatar failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+export async function loadMemberTableAvatars(): Promise<StoredMemberTableAvatar[]> {
+  const db = await dbOrNull();
+  if (!db) return [];
+  try {
+    await ensureGamesTables();
+    const result = await db.execute(sql`SELECT * FROM memberTableAvatars`);
+    return rowsOf<StoredMemberTableAvatar>(result).filter(
+      (row) => typeof row.userId === "string" && typeof row.avatarId === "string",
+    );
+  } catch (error) {
+    console.warn("[games] load owned avatars failed", error instanceof Error ? error.message : "unknown");
     return [];
   }
 }

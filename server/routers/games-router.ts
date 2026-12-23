@@ -75,6 +75,20 @@ import {
   tableViewSchema,
 } from "../../lib/table-games/save-schema";
 import { TABLE_GAME_RULES } from "../../lib/table-games/rules";
+import {
+  FREE_TABLE_AVATARS,
+  TABLE_AVATAR_PRICE_CENTS,
+  tableAvatarPriceLabel,
+} from "../../lib/table-games/avatars";
+import {
+  generateShopAvatarsForOwner,
+  getSeatLook,
+  grantBoughtTableAvatar,
+  listOwnedAvatars,
+  listShopAvatars,
+  saveOwnSeatLook,
+  seatLookView,
+} from "../_core/table-seat-look-service";
 
 const clientPlatformSchema = z.enum(["web", "native"]);
 const SITE_BRIEF_MAX = 400;
@@ -485,4 +499,128 @@ export const gamesRouter = router({
       const table = assertCanSeeTable(String(ctx.user.id), input.tableId);
       return viewForUser(table, String(ctx.user.id));
     }),
+
+  tableSeatLook: secureProcedure("games").query(({ ctx }) => {
+    gamesGate(ctx.isPlatformOwner);
+    assertCanPlayGames({
+      userId: String(ctx.user.id),
+      email: ctx.user.email,
+      isPlatformOwner: ctx.isPlatformOwner,
+    });
+    const userId = String(ctx.user.id);
+    const look = getSeatLook(userId);
+    return {
+      look,
+      view: seatLookView(userId),
+      needsPick: !look.chosen,
+      freeAvatars: FREE_TABLE_AVATARS,
+      shop: listShopAvatars(),
+      owned: listOwnedAvatars(userId),
+      priceCents: TABLE_AVATAR_PRICE_CENTS,
+      priceLabel: tableAvatarPriceLabel(),
+    };
+  }),
+
+  saveTableSeatLook: secureProcedure("games")
+    .input(
+      z.object({
+        kind: z.enum(["photo", "free", "shop"]),
+        photoUrl: z.string().trim().max(400).optional(),
+        avatarId: z.string().trim().max(64).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      return saveOwnSeatLook(String(ctx.user.id), input);
+    }),
+
+  buyTableAvatar: secureCheckoutProcedure("games")
+    .input(
+      z.object({
+        avatarId: z.string().trim().min(1).max(64),
+        stateCode: billingStateSchema,
+        clientPlatform: clientPlatformSchema,
+        acceptedNoRefund: acceptedNoRefundSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      gamesGate(ctx.isPlatformOwner);
+      assertCanPlayGames({
+        userId: String(ctx.user.id),
+        email: ctx.user.email,
+        isPlatformOwner: ctx.isPlatformOwner,
+      });
+      try {
+        const userId = String(ctx.user.id);
+        const listed = listShopAvatars().find((row) => row.id === input.avatarId);
+        if (!listed) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That shop avatar is not for sale now." });
+        }
+        if (ctx.isPlatformOwner) {
+          const owned = grantBoughtTableAvatar(userId, listed.id);
+          saveOwnSeatLook(userId, { kind: "shop", avatarId: listed.id });
+          return { ok: true as const, complimentary: true, owned, message: "Owner complimentary table avatar." };
+        }
+        const liveCheckout = await redirectToLiveCheckout({
+          userId,
+          userEmail: ctx.user.email ?? "",
+          productName: listed.name,
+          description: `UR table avatar. Same $1 website checkout as extra UR Glow moves.`,
+          priceCents: TABLE_AVATAR_PRICE_CENTS,
+          billingStateCode: input.stateCode,
+          successPath: "/games?paid=1",
+          cancelPath: "/games?paid=0",
+          metadata: {
+            kind: "table_avatar",
+            avatarId: listed.id,
+            priceCents: String(TABLE_AVATAR_PRICE_CENTS),
+          },
+        });
+        if (liveCheckout) return { ok: true as const, ...liveCheckout };
+        assertSimulatedPurchaseAllowed();
+        assertPaymentChannelAllowed({
+          subtotalCents: TABLE_AVATAR_PRICE_CENTS,
+          clientPlatform: input.clientPlatform,
+        });
+        assertAndRecordNoRefundAck({
+          userId,
+          userEmail: ctx.user.email ?? undefined,
+          sku: "game.table_avatar",
+          amountCents: TABLE_AVATAR_PRICE_CENTS,
+          acceptedNoRefund: true,
+          ipAddress: ctx.ip,
+        });
+        const owned = grantBoughtTableAvatar(userId, listed.id);
+        saveOwnSeatLook(userId, { kind: "shop", avatarId: listed.id });
+        return {
+          ok: true as const,
+          complimentary: false,
+          owned,
+          message: `${listed.name} is yours.`,
+          paymentChannel: paymentChannelNote(TABLE_AVATAR_PRICE_CENTS),
+        };
+      } catch (error) {
+        mapServiceErrorToTrpc(error);
+      }
+    }),
+
+  generateTableAvatars: ownerProcedure.mutation(async () => {
+    try {
+      const shop = await generateShopAvatarsForOwner();
+      return { shop, message: "A new table avatar set is in the shop." };
+    } catch (error) {
+      mapServiceErrorToTrpc(error);
+    }
+  }),
+
+  tableAvatarShop: ownerProcedure.query(() => ({
+    shop: listShopAvatars(),
+    priceCents: TABLE_AVATAR_PRICE_CENTS,
+    priceLabel: tableAvatarPriceLabel(),
+  })),
 });

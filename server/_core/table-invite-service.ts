@@ -17,6 +17,7 @@ import {
 import { TABLE_STATE_JSON_MAX } from "../../lib/table-games/save-schema";
 import { sanitizeUserText } from "./input-sanitize";
 import { listFriends } from "./social-service";
+import { seatLookView } from "./table-seat-look-service";
 import {
   loadSharedGameInvites,
   loadSharedGameTables,
@@ -330,6 +331,7 @@ export function viewForUser(table: SharedTable, userId: string): {
     seats: table.seats.map((row) => ({
       ...row,
       name: sanitizeUserText(row.name, 80),
+      look: seatLookView(row.userId),
     })),
     state: hidePrivateTableState(table.state, seat.seat),
     viewTab: table.views[userId] ?? "rules",

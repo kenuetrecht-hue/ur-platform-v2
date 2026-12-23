@@ -196,8 +196,12 @@ export function applyPinochleAction(
     const bids = [...state.bids];
     bids[seat] = "pass";
     const next = { ...state, bids, passes: state.passes + 1, turn: nextSeat(seat), message: "Passed." };
-    if (next.highBidder !== null && next.passes >= 3) return closeBidding(next, humanSeats);
-    if (next.bids.every((bid) => bid === "pass")) return closeBidding(next, humanSeats);
+    if (next.highBidder !== null && next.passes >= 3) {
+      return startPinochleComputer(closeBidding(next, humanSeats), humanSeats);
+    }
+    if (next.bids.every((bid) => bid === "pass")) {
+      return startPinochleComputer(closeBidding(next, humanSeats), humanSeats);
+    }
     return startPinochleComputer(next, humanSeats);
   }
   if (action.kind === "trump" && state.phase === "trump") {
@@ -301,16 +305,18 @@ function playCard(state: PinochleState, seat: Seat, card: PlayingCard): Pinochle
   return next;
 }
 
-function chooseCard(state: PinochleState, seat: Seat): PlayingCard {
+function chooseCard(state: PinochleState, seat: Seat): PlayingCard | undefined {
   const legal = pinochleLegalCards(state, seat);
-  return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0]!;
+  return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0];
 }
 
 export function startPinochleComputer(state: PinochleState, humanSeats: number[] = [0]): PinochleState {
   let next = state.phase === "bidding" ? advanceBid(state, humanSeats) : state;
   let guard = 0;
   while (next.phase === "playing" && !humanSeats.includes(next.turn) && guard < 16) {
-    next = playCard(next, next.turn, chooseCard(next, next.turn));
+    const card = chooseCard(next, next.turn);
+    if (!card) break;
+    next = playCard(next, next.turn, card);
     guard += 1;
   }
   return next;

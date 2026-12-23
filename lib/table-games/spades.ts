@@ -215,22 +215,34 @@ export function nextSpadesHand(state: SpadesState, humanSeats: number[] = [0]): 
   return startSpadesIfComputerBids(createSpadesGame(state.scores, state.bags, nextSeat(state.dealer)), humanSeats);
 }
 
-function chooseCard(state: SpadesState, seat: Seat): PlayingCard {
+function chooseCard(state: SpadesState, seat: Seat): PlayingCard | undefined {
   const legal = spadesLegalCards(state, seat);
-  if (!state.trick.length) return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0]!;
+  if (!legal.length) return undefined;
+  if (!state.trick.length) return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0];
   const winnerSeat = trickWinner(state.trick);
   const partnerWinning = teamOf(winnerSeat) === teamOf(seat);
-  if (partnerWinning) return [...legal].sort((a, b) => rankValue(a) - rankValue(b))[0]!;
-  return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0]!;
+  if (partnerWinning) return [...legal].sort((a, b) => rankValue(a) - rankValue(b))[0];
+  return [...legal].sort((a, b) => rankValue(b) - rankValue(a))[0];
 }
 
 export function playSpadesComputer(state: SpadesState, humanSeats: number[] = [0]): SpadesState {
   let next = startSpadesIfComputerBids(state, humanSeats);
   let guard = 0;
   while (next.phase === "playing" && !humanSeats.includes(next.turn) && guard < 16) {
-    next = playCard(next, next.turn, chooseCard(next, next.turn));
+    const card = chooseCard(next, next.turn);
+    if (!card) break;
+    next = playCard(next, next.turn, card);
     guard += 1;
   }
   if (next.phase === "bidding") next = startSpadesIfComputerBids(next, humanSeats);
+  if (next.phase === "playing" && !humanSeats.includes(next.turn)) {
+    let playGuard = 0;
+    while (next.phase === "playing" && !humanSeats.includes(next.turn) && playGuard < 16) {
+      const card = chooseCard(next, next.turn);
+      if (!card) break;
+      next = playCard(next, next.turn, card);
+      playGuard += 1;
+    }
+  }
   return next;
 }

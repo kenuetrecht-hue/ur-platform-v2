@@ -59,6 +59,14 @@ export function OwnerGamesBoardPanel() {
     },
   });
   const reviewSite = trpc.games.reviewWebsiteRequest.useMutation({ onSuccess: refresh });
+  const shop = trpc.games.tableAvatarShop.useQuery();
+  const generateAvatars = trpc.games.generateTableAvatars.useMutation({
+    onSuccess: (data) => {
+      setNotice(data?.message ?? "A new table avatar set is in the shop.");
+      void utils.games.tableAvatarShop.invalidate();
+    },
+    onError: (error) => setNotice(error.message),
+  });
 
   const data = control.data;
   const waiting = data?.waiting ?? [];
@@ -92,6 +100,25 @@ export function OwnerGamesBoardPanel() {
       </View>
 
       {showTrial ? <Match3Board spec={data?.trial ?? PULSE_ORBS_SPEC} /> : null}
+
+      <Text style={[styles.sub, { color: colors.foreground }]}>Table shop avatars</Text>
+      <Text style={[styles.body, { color: colors.muted }]}>
+        Only you can generate or rotate these. Paint draws original UR portraits. Players buy them for{" "}
+        {shop.data?.priceLabel ?? "$1.00"} on the website. Free photos and free UR marks stay free.
+      </Text>
+      <AppPressable
+        onPress={() => generateAvatars.mutate()}
+        style={[styles.btn, { backgroundColor: colors.primary }]}
+      >
+        <Text pointerEvents="none" style={styles.btnText}>
+          {generateAvatars.isPending ? "Drawing avatars…" : shop.data?.shop.length ? "Rotate shop avatars" : "Generate shop avatars"}
+        </Text>
+      </AppPressable>
+      {(shop.data?.shop ?? []).map((avatar) => (
+        <Text key={avatar.id} style={[styles.body, { color: colors.foreground }]}>
+          {avatar.name}
+        </Text>
+      ))}
 
       <Text style={[styles.sub, { color: colors.foreground }]}>
         Building is {data?.buildingEnabled ? "on" : "off"}
